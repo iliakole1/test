@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include <vector>
 
+#include "../app/src/main/cpp/engine/Chords.h"
 #include "../app/src/main/cpp/engine/Sfz.h"
 #include "../app/src/main/cpp/engine/Synth.h"
 #include "../app/src/main/cpp/engine/Wav.h"
@@ -268,17 +269,133 @@ static void testLoopSeams(Synth &synth) {
   for (int i = 0; i < synth.fxParamCount(); ++i) synth.setFxParam(i, synth.fxParam(i).init);
 }
 
+static void renderFrames(Synth &synth, uint32_t frames) {
+  std::vector<float> st(256 * 2);
+  for (uint32_t done = 0; done < frames; done += 256) synth.render(st.data(), std::min<uint32_t>(256, frames - done));
+}
+
+static void testChords() {
+  std::printf("chord recognition\n");
+  struct Case { std::vector<int> notes; bool casio; const char *expect; };
+  const Case cases[] = {
+      {{60}, true, "C"}, {{55, 60}, true, "Cm"}, {{50, 55, 60}, true, "C7"}, {{48, 50, 55, 60}, true, "Cm7"},
+      {{64, 67, 72}, false, "C"}, {{57, 60, 64}, false, "Am"}, {{60, 64, 67, 70}, false, "C7"},
+      {{60, 63, 66}, false, "Cdim"}, {{60, 64}, false, "C"}, {{60, 64, 67, 69}, false, "C6"},
+      {{55, 59, 62, 65}, false, "G7"}, {{62, 65, 69, 72}, false, "Dm7"}, {{60, 65, 67}, false, "Csus4"},
+      {{48}, false, "C"},
+  };
+  for (const Case &c : cases) {
+    Chord ch = c.casio ? casioChord(c.notes.data(), (int)c.notes.size())
+                       : fingeredChord(c.notes.data(), (int)c.notes.size());
+    CHECK(chordName(ch) == c.expect, "%s got %s want %s", c.casio ? "casio" : "fingered",
+          chordName(ch).c_str(), c.expect);
+  }
+}
+
+static int rp(const Rhythm &r, const char *id) {
+  for (int i = 0; i < Rhythm::paramCount(); ++i)
+    if (std::string(Rhythm::param(i).id) == id) return i;
+  return -1;
+}
+
+static void testRhythm(Synth &synth) {
+  std::printf("rhythm\n");
+  const Rhythm &r = synth.rhythm();
+  synth.selectInstrument(0);
+  synth.setRhythmParam(rp(r, "SYNC"), 0);
+  synth.setRhythmParam(rp(r, "TMPO"), 120);
+  synth.setRhythmParam(rp(r, "ACMP"), Rhythm::kAccompCasio);
+
+  // Timing: at 120 bpm in sixteenths a step is exactly 6000 samples.
+  synth.setRhythmParam(rp(r, "STYL"), 0);
+  synth.rhythmCommand(Rhythm::kStartStop);
+  renderFrames(synth, 6000 * 4 + 1);
+  CHECK(r.playing(), "did not start");
+  CHECK(r.stepIndex() == 4, "step %d after one beat, want 4", r.stepIndex());
+  renderFrames(synth, 6000 * 12);
+  CHECK(r.stepIndex() == 0, "step %d after one bar, want 0 (wrapped)", r.stepIndex());
+
+  // A key in the chord zone sets the chord and never reaches the instrument.
+  synth.noteOn(43, 100);
+  synth.noteOn(48, 100);  // G2 left of C3: Casio Chord reads Cm
+  renderFrames(synth, 256);
+  CHECK(chordName(r.chord()) == "Cm", "chord %s want Cm", chordName(r.chord()).c_str());
+  synth.noteOff(43);
+  synth.noteOff(48);
+  renderFrames(synth, 256);
+  CHECK(chordName(r.chord()) == "Cm", "chord dropped on release (%s)", chordName(r.chord()).c_str());
+
+  // Every style plays, stays in range, and changes chord cleanly.
+  std::vector<float> demo;
+  for (int st = 0; st < (int)Rhythm::options(rp(r, "STYL")).size(); ++st) {
+    synth.setRhythmParam(rp(r, "STYL"), st);
+    synth.noteOn(53, 100); synth.noteOff(53);  // F
+    auto a = renderSeconds(synth, 2.0f);
+    synth.noteOn(55, 100); synth.noteOff(55);  // G
+    auto b = renderSeconds(synth, 2.0f);
+    a.insert(a.end(), b.begin(), b.end());
+    Stats s = stats(a);
+    std::printf("  %-11s rms %.3f peak %.2f\n", Rhythm::options(0)[st].c_str(), s.rms, s.peak);
+    CHECK(s.finite && s.rms > 0.02f && s.peak <= 1.f, "style %d rms %.3f peak %.2f", st, s.rms, s.peak);
+    demo.insert(demo.end(), a.begin(), a.end());
+  }
+  writeWav16("out/rhythm-styles.wav", demo.data(), (uint32_t)demo.size(), 48000);
+
+  // Bass and chords sound on their own (drums muted), and stay silent with no chord parts.
+  synth.setRhythmParam(rp(r, "STYL"), 0);
+  synth.setRhythmParam(rp(r, "RVOL"), 0);
+  synth.setRhythmParam(rp(r, "CVOL"), 0);
+  auto bassOnly = renderSeconds(synth, 2.0f);
+  synth.setRhythmParam(rp(r, "BVOL"), 0);
+  synth.setRhythmParam(rp(r, "CVOL"), 100);
+  auto chordsOnly = renderSeconds(synth, 2.0f);
+  std::printf("  bass alone rms %.3f, chords alone rms %.3f\n", stats(bassOnly).rms, stats(chordsOnly).rms);
+  CHECK(stats(bassOnly).rms > 0.01f, "bass silent");
+  CHECK(stats(chordsOnly).rms > 0.01f, "chords silent");
+  for (const char *id : {"RVOL", "BVOL", "CVOL"}) synth.setRhythmParam(rp(r, id), Rhythm::param(rp(r, id)).init);
+
+  // Fill, then stop.
+  synth.rhythmCommand(Rhythm::kFill);
+  renderSeconds(synth, 2.5f);
+  synth.rhythmCommand(Rhythm::kStartStop);
+  renderSeconds(synth, 3.0f);
+  CHECK(!r.playing(), "did not stop");
+
+  // Sync start: arms, then the first chord key starts it.
+  synth.setRhythmParam(rp(r, "SYNC"), 1);
+  synth.rhythmCommand(Rhythm::kStartStop);
+  renderFrames(synth, 4800);
+  CHECK(r.armed() && !r.playing(), "sync did not arm");
+  synth.noteOn(50, 100);
+  renderFrames(synth, 256);
+  CHECK(r.playing() && !r.armed(), "sync did not start on a chord key");
+  synth.noteOff(50);
+  synth.rhythmCommand(Rhythm::kStartStop);
+
+  // Accompaniment off: low keys play the instrument again.
+  synth.setRhythmParam(rp(r, "ACMP"), Rhythm::kAccompOff);
+  renderSeconds(synth, 3.0f);
+  synth.noteOn(45, 100);
+  auto x = renderSeconds(synth, 0.5f);
+  synth.noteOff(45);
+  CHECK(stats(x).rms > 0.01f, "low key silent with accomp off");
+  for (int i = 0; i < Rhythm::paramCount(); ++i) synth.setRhythmParam(i, Rhythm::param(i).init);
+  renderSeconds(synth, 3.0f);
+}
+
 int main() {
   mkdir("out", 0755);
   Synth synth(std::make_unique<StdioFileSource>(kAssets));
   std::printf("%d instruments, %d fx params\n", synth.instrumentCount(), synth.fxParamCount());
   testSfzParser();
+  testChords();
   testInstruments(synth);
   testPresetsAllSound(synth);
   testSamplerTuning(synth);
   testRomPacks(synth);
   testLoopSeams(synth);
   testProgramSwapUnderLoad(synth);
+  testRhythm(synth);
   std::printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
   return g_fail ? 1 : 0;
 }

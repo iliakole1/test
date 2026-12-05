@@ -16,6 +16,7 @@
 
 #include "FileSource.h"
 #include "Instrument.h"
+#include "Rhythm.h"
 #include "SamplerInstrument.h"
 #include "SpscQueue.h"
 
@@ -38,6 +39,10 @@ class Synth {
   const ParamInfo &fxParam(int i) const;
   int32_t fxParamValue(int i) const;
 
+  /* The rhythm section. Read its description and state from any thread;
+   * change it only through setRhythmParam / rhythmCommand. */
+  const Rhythm &rhythm() const { return *rhythm_; }
+
   // ---- control (UI, MIDI threads) -----------------------------------------
   void selectInstrument(int index);
   int selectedInstrument() const { return selected_; }
@@ -49,6 +54,8 @@ class Synth {
   void setExpression(float x);
   void setBend(float semitones);
   void setMasterGain(float gain);
+  void setRhythmParam(int param, int32_t value);
+  void rhythmCommand(int command);
 
   /* Blocking file work: call from a background thread. */
   bool loadRomplerProgram(const std::string &sfzPath, std::string *error = nullptr);
@@ -62,7 +69,7 @@ class Synth {
   int activeVoices() const { return activeVoices_.load(std::memory_order_relaxed); }
 
  private:
-  enum class Ev : uint8_t { kNoteOn, kNoteOff, kAllOff, kSelect, kParam, kFxParam, kExpr, kBend, kGain, kSwap };
+  enum class Ev : uint8_t { kNoteOn, kNoteOff, kAllOff, kSelect, kParam, kFxParam, kExpr, kBend, kGain, kSwap, kRhythmParam, kRhythmCmd };
   struct Event {
     Ev type = Ev::kAllOff;
     uint8_t a = 0, b = 0;
@@ -79,6 +86,7 @@ class Synth {
   std::unique_ptr<FileSource> files_;
   std::vector<std::unique_ptr<Instrument>> instruments_;
   std::unique_ptr<MasterFx> fx_;
+  std::unique_ptr<Rhythm> rhythm_;
   int romplerIndex_ = -1, samplerIndex_ = -1;
 
   std::mutex postMutex_;

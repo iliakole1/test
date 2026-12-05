@@ -64,7 +64,8 @@ constexpr uint32_t kFadeMax = 48000 * 3;  // let a switched-away instrument ring
 }  // namespace
 
 Synth::Synth(std::unique_ptr<FileSource> files)
-    : files_(std::move(files)), instruments_(makeInstruments()), fx_(std::make_unique<MasterFx>()) {
+    : files_(std::move(files)), instruments_(makeInstruments()), fx_(std::make_unique<MasterFx>()),
+      rhythm_(std::make_unique<Rhythm>()) {
   for (int i = 0; i < instrumentCount(); ++i) {
     const std::string fam = instruments_[i]->family();
     if (fam == "Rompler") romplerIndex_ = i;
@@ -162,6 +163,21 @@ void Synth::setMasterGain(float gain) {
   post(e);
 }
 
+void Synth::setRhythmParam(int param, int32_t value) {
+  Event e;
+  e.type = Ev::kRhythmParam;
+  e.a = static_cast<uint8_t>(param);
+  e.value = value;
+  post(e);
+}
+
+void Synth::rhythmCommand(int command) {
+  Event e;
+  e.type = Ev::kRhythmCmd;
+  e.a = static_cast<uint8_t>(command);
+  post(e);
+}
+
 bool Synth::postProgram(int instrument, std::unique_ptr<SamplerProgram> p) {
   if (instrument < 0 || !p) return false;
   Event e;
@@ -199,8 +215,20 @@ void Synth::collectGarbage() {
 void Synth::handle(const Event &e) {
   Instrument &cur = *instruments_[active_];
   switch (e.type) {
-    case Ev::kNoteOn: cur.noteOn(e.a, e.b); break;
+    case Ev::kNoteOn:
+      // Below the split, with accompaniment on, keys pick the chord instead.
+      if (rhythm_->claims(e.a)) {
+        rhythm_->zoneNoteOn(e.a);
+      } else {
+        cur.noteOn(e.a, e.b);
+        rhythm_->notePlayed();
+      }
+      break;
     case Ev::kNoteOff:
+      if (rhythm_->owns(e.a)) {
+        rhythm_->zoneNoteOff(e.a);
+        break;
+      }
       cur.noteOff(e.a);
       if (fading_ >= 0) instruments_[fading_]->noteOff(e.a);
       break;
@@ -231,6 +259,8 @@ void Synth::handle(const Event &e) {
       cur.setBend(e.f);
       break;
     case Ev::kGain: gain_ = e.f; break;
+    case Ev::kRhythmParam: rhythm_->setParam(e.a, e.value); break;
+    case Ev::kRhythmCmd: rhythm_->command(e.a); break;
     case Ev::kSwap: {
       auto *s = static_cast<SamplerInstrument *>(instruments_[e.instrument].get());
       const SamplerProgram *old = s->swapProgram(e.program);
@@ -261,6 +291,7 @@ void Synth::render(float *out, uint32_t frames) {
         fading_ = -1;
       }
     }
+    rhythm_->process(mono_.data(), n);
     for (uint32_t i = 0; i < n; ++i) {
       const float s = mono_[i] * gain_;
       stereo_[2 * i] = s;

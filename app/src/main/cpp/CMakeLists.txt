@@ -11,6 +11,8 @@ add_library(foldkeys SHARED
     engine/Instruments.cpp
     engine/SamplerInstrument.cpp
     engine/Sfz.cpp
+    engine/Rhythm.cpp
+    engine/Chords.cpp
     engine/Wav.cpp
     engine/FileSource.cpp
     android/AudioEngine.cpp
