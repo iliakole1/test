@@ -1,0 +1,12 @@
+// Baked by host/bake_rom.cpp from the nts1 FM6 engine. GPLv3, like the engine.
+<control> default_path=samples/
+<global> ampeg_attack=0.002 ampeg_release=1.200000
+<region> sample=baked-fm-bells-048.wav lokey=0 hikey=50 pitch_keycenter=48
+<region> sample=baked-fm-bells-054.wav lokey=51 hikey=56 pitch_keycenter=54
+<region> sample=baked-fm-bells-060.wav lokey=57 hikey=62 pitch_keycenter=60
+<region> sample=baked-fm-bells-066.wav lokey=63 hikey=68 pitch_keycenter=66
+<region> sample=baked-fm-bells-072.wav lokey=69 hikey=74 pitch_keycenter=72
+<region> sample=baked-fm-bells-078.wav lokey=75 hikey=80 pitch_keycenter=78
+<region> sample=baked-fm-bells-084.wav lokey=81 hikey=86 pitch_keycenter=84
+<region> sample=baked-fm-bells-090.wav lokey=87 hikey=92 pitch_keycenter=90
+<region> sample=baked-fm-bells-096.wav lokey=93 hikey=127 pitch_keycenter=96

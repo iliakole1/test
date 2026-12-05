@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.audio.low_latency" android:required="false" />
+    <uses-feature android:name="android.hardware.audio.pro" android:required="false" />
+    <uses-feature android:name="android.software.midi" android:required="false" />
+
+    <application
+        android:label="FoldKeys"
+        android:icon="@android:drawable/ic_media_play"
+        android:theme="@style/Theme.FoldKeys"
+        android:resizeableActivity="true">
+
+        <!--
+          configChanges: folding, unfolding and rotating must not recreate the
+          activity, or every posture change would blip the audio. The engine
+          lives in a ViewModel anyway, so recreation would also be safe.
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="fullUser"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

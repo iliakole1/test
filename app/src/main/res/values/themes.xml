@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FoldKeys" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF15161A</item>
+        <item name="android:statusBarColor">#FF15161A</item>
+        <item name="android:navigationBarColor">#FF15161A</item>
+    </style>
+</resources>
