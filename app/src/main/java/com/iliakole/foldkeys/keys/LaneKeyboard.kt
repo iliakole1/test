@@ -18,7 +18,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import com.iliakole.foldkeys.ui.Hw
 import com.iliakole.foldkeys.ui.Palette
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * The playing surface: vertical lanes, one per note, drawn like a piano roll
@@ -126,44 +129,55 @@ fun LaneKeyboard(
                 if (note % 12 == layout.root % 12 || note % 12 == 0) {
                     val text = measurer.measure(
                         noteName(note),
-                        TextStyle(color = if (layout.isRoot(note)) Palette.Orange else Palette.TextDim, fontSize = 11.sp),
+                        TextStyle(color = if (isBlackKey(note)) Palette.TextDim else Color(0xFF6F6A62), fontSize = 11.sp),
                     )
                     val tx = i * laneW + (laneW - text.size.width) / 2f
-                    if (text.size.width < laneW) drawText(text, topLeft = Offset(tx, size.height - text.size.height - 8f))
+                    if (text.size.width < laneW) drawText(text, topLeft = Offset(tx, size.height - text.size.height - 16.dp.toPx()))
                 }
             }
         }
     }
 }
 
-/** Lanes as both the keyboard and the piano roll draw them. */
+/**
+ * Lanes as both surfaces draw them. Playing: hardware keys, ivory and black,
+ * each with a lip underneath that it sinks onto when held; the chord zone is
+ * mint. Roll: dark lanes in the same positions, so the two line up.
+ */
 fun DrawScope.drawLanes(layout: LaneLayout, held: Map<Int, Int>, playing: Boolean, chordZoneBelow: Int? = null) {
     val notes = layout.notes
     if (notes.isEmpty()) return
     val laneW = size.width / notes.size
-    val gap = (laneW * 0.06f).coerceIn(1f, 4f)
+    val gap = (laneW * 0.06f).coerceIn(1.5f, 4f)
+    val lip = 5.dp.toPx()
     notes.forEachIndexed { i, note ->
-        val base = when {
-            !layout.inScale(note) -> Palette.LaneOutOfScale
-            isBlackKey(note) -> Palette.LaneBlack
-            else -> Palette.LaneWhite
-        }
+        val black = isBlackKey(note)
+        val zone = chordZoneBelow != null && note < chordZoneBelow
+        val out = !layout.inScale(note)
         val left = i * laneW + gap / 2
-        val alpha = if (playing) 1f else 0.55f
-        drawRoundRect(base.copy(alpha = alpha), Offset(left, 0f), Size(laneW - gap, size.height), CornerRadius(6f, 6f))
-        // Accompaniment chord zone: green, like the chord keys on a Casio.
-        if (chordZoneBelow != null && note < chordZoneBelow) {
-            drawRoundRect(Palette.Green.copy(alpha = if (playing) 0.16f else 0.10f), Offset(left, 0f), Size(laneW - gap, size.height), CornerRadius(6f, 6f))
+        val w = laneW - gap
+        val vel = held[note]
+        val hot = if (zone) Palette.Green else Palette.Orange
+        if (!playing) {
+            drawRoundRect(if (black || out) Hw.RollBlack else Hw.RollWhite, Offset(left, 0f), Size(w, size.height), CornerRadius(8f, 8f))
+            if (zone) drawRoundRect(Palette.Green.copy(alpha = 0.07f), Offset(left, 0f), Size(w, size.height), CornerRadius(8f, 8f))
+            if (layout.isRoot(note)) drawRect(Palette.Orange.copy(alpha = 0.5f), Offset(left, size.height - 3f), Size(w, 3f))
+            return@forEachIndexed
         }
-        held[note]?.let { vel ->
-            val hot = if (chordZoneBelow != null && note < chordZoneBelow) Palette.Green else Palette.Orange
-            drawRoundRect(
-                hot.copy(alpha = if (playing) 0.35f + 0.5f * vel / 127f else 0.25f),
-                Offset(left, 0f), Size(laneW - gap, size.height), CornerRadius(6f, 6f),
-            )
+        val (face, shadow) = when {
+            black -> Hw.BlackKey to Hw.BlackKeyShadow
+            zone -> Hw.ZoneIvory to Hw.ZoneShadow
+            else -> Hw.Ivory to Hw.IvoryShadow
         }
-        if (layout.isRoot(note)) {
-            drawRect(Palette.Orange.copy(alpha = 0.7f * alpha), Offset(left, if (playing) 0f else size.height - 3f), Size(laneW - gap, 3f))
+        val faceH = size.height - lip
+        val dy = if (vel != null) lip - 1f else 0f
+        val radius = CornerRadius(10f, 10f)
+        drawRoundRect(shadow, Offset(left, lip), Size(w, faceH), radius)
+        drawRoundRect(if (vel != null) hot else face, Offset(left, dy), Size(w, faceH), radius)
+        if (out && vel == null) drawRoundRect(Hw.Body.copy(alpha = 0.45f), Offset(left, dy), Size(w, faceH), radius)
+        if (black && vel == null) drawRect(Color.White.copy(alpha = 0.06f), Offset(left + 2f, dy + 2f), Size(w - 4f, 2f))
+        if (layout.isRoot(note) && vel == null) {
+            drawRoundRect(Palette.Orange, Offset(left + w * 0.3f, dy + faceH - 7.dp.toPx()), Size(w * 0.4f, 3.dp.toPx()), CornerRadius(4f, 4f))
         }
     }
 }

@@ -2,6 +2,7 @@ package com.iliakole.foldkeys
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -76,6 +77,108 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
     }
     var rhythm by mutableStateOf(RhythmUi())
         private set
+
+    // ---- V2: screens, numbered tones, macro knobs ---------------------------
+
+    enum class Screen { Play, Sounds, Edit }
+    var screen by mutableStateOf(Screen.Play)
+    var haptics by mutableStateOf(true)
+
+    val tones: List<Tone> by derivedStateOf { buildTones(instruments, romPrograms, userSampleName) }
+    var toneIndex by mutableStateOf(0)
+        private set
+    val tone: Tone? get() = tones.getOrNull(toneIndex)
+
+    /** Plays a tone. File-picker entries are handled by the UI, not here. */
+    fun pickTone(i: Int) {
+        val t = tones.getOrNull(i) ?: return
+        when (val a = t.action) {
+            is ToneAction.Preset -> {
+                if (selected != a.instrument) select(a.instrument)
+                setParam(a.instrument, a.presetParam, a.preset)
+            }
+            is ToneAction.Plain -> select(a.instrument)
+            is ToneAction.Rom -> loadRomProgram(a.program)
+            is ToneAction.UserSample -> select(a.instrument)
+            ToneAction.ImportSfz, ToneAction.LoadWav -> return
+        }
+        toneIndex = i
+    }
+
+    fun stepTone(delta: Int) {
+        val n = tones.size
+        if (n == 0) return
+        var i = toneIndex
+        repeat(n) {
+            i = (i + delta + n) % n
+            if (tones[i].playable) {
+                pickTone(i)
+                return
+            }
+        }
+    }
+
+    private fun rhythmParam(id: String) = rhythmParams.first { it.id == id }
+
+    fun nudgeRhythm(id: String, delta: Int) {
+        val p = rhythmParam(id)
+        val v = rhythmValue(id) + delta
+        setRhythm(p.index, if (p.type == "strings") (v + p.max + 1) % (p.max + 1) else v.coerceIn(p.min, p.max))
+    }
+
+    fun setRhythmById(id: String, v: Int) = setRhythm(rhythmParam(id).index, v)
+
+    /** The four knobs on the play screen. Same four for every instrument. */
+    data class Macro(val label: String, val fraction: Float?, val display: String)
+
+    private val toneIds = listOf("TONE", "DCW", "SHPE", "WAVE", "CUTF")
+    private val reverbMix get() = fxParams.lastOrNull { it.id == "MIX" }
+
+    private fun macroTarget(i: Int): Pair<Int, com.iliakole.foldkeys.audio.ParamSpec>? {
+        val inst = instruments[selected]
+        val p = when (i) {
+            0 -> toneIds.firstNotNullOfOrNull { id -> inst.params.firstOrNull { it.id == id } }
+            1 -> inst.params.firstOrNull { it.id == "ATK" }
+            2 -> inst.params.firstOrNull { it.id == "REL" }
+            else -> null
+        } ?: return null
+        return inst.index to p
+    }
+
+    fun macro(i: Int): Macro {
+        val label = listOf("Tone", "Attack", "Release", "Space")[i]
+        if (i == 3) {
+            val p = reverbMix ?: return Macro(label, null, "")
+            val v = fxValues[p.index] ?: p.init
+            return Macro(label, (v - p.min).toFloat() / (p.max - p.min), "${v * 100 / p.max}%")
+        }
+        val (inst, p) = macroTarget(i) ?: return Macro(label, null, "—")
+        val v = value(inst, p.index)
+        val shown = if (p.type == "msec") (if (v >= 1000) "%.1fs".format(v / 1000f) else "${v}ms") else "${(v - p.min) * 100 / (p.max - p.min)}%"
+        return Macro(label, (v - p.min).toFloat() / (p.max - p.min), shown)
+    }
+
+    fun setMacro(i: Int, fraction: Float) {
+        val f = fraction.coerceIn(0f, 1f)
+        if (i == 3) {
+            val p = reverbMix ?: return
+            setFx(p.index, (p.min + f * (p.max - p.min)).toInt())
+            return
+        }
+        val (inst, p) = macroTarget(i) ?: return
+        // Time knobs feel right on a curve: most of the travel in the short range.
+        val shaped = if (p.type == "msec") f * f else f
+        setParam(inst, p.index, (p.min + shaped * (p.max - p.min)).toInt())
+    }
+
+    fun macroFraction(i: Int): Float? {
+        val m = macro(i).fraction ?: return null
+        if (i in 1..2) {
+            val (_, p) = macroTarget(i) ?: return m
+            if (p.type == "msec") return kotlin.math.sqrt(m)
+        }
+        return m
+    }
 
     /** Held notes (for lane highlights) and the scrolling piano-roll history. */
     val heldNotes = mutableStateMapOf<Int, Int>()  // note -> velocity
@@ -173,6 +276,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
         val err = withContext(Dispatchers.IO) { engine.loadRomplerProgram(p.path) }
         if (err == null) {
             currentRomProgram = p
+            if (andSelect) tones.indexOfFirst { (it.action as? ToneAction.Rom)?.program == p }.takeIf { it >= 0 }?.let { toneIndex = it }
             status = ""
             if (andSelect) select(engine.romplerIndex)
             refreshSoon(engine.romplerIndex)
@@ -199,6 +303,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
         }
         status = result ?: ""
         if (result == null) {
+            tones.indexOfFirst { it.action is ToneAction.UserSample }.takeIf { it >= 0 }?.let { toneIndex = it }
             select(engine.samplerIndex)
             refreshSoon(engine.samplerIndex)
         }
