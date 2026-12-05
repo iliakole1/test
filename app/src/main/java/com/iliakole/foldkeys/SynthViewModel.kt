@@ -32,6 +32,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
     val engine = NativeEngine(app.assets)
     val instruments: List<InstrumentSpec> = engine.instruments
     val fxParams = engine.fxParams
+    val rhythmParams = engine.rhythmParams
     private val library = RomLibrary(app)
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -59,6 +60,22 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
     /** Live values, keyed "instrument:param", so sliders recompose individually. */
     val paramValues = mutableStateMapOf<String, Int>()
     val fxValues = mutableStateMapOf<Int, Int>()
+    val rhythmValues = mutableStateMapOf<Int, Int>()
+
+    /** Rhythm section as the UI shows it, polled from the engine. */
+    data class RhythmUi(
+        val playing: Boolean = false,
+        val armed: Boolean = false,
+        val step: Int = 0,
+        val stepsPerBar: Int = 16,
+        val stepsPerBeat: Int = 4,
+        val chord: String = "",
+    ) {
+        val beat: Int get() = step / stepsPerBeat
+        val beatsPerBar: Int get() = stepsPerBar / stepsPerBeat
+    }
+    var rhythm by mutableStateOf(RhythmUi())
+        private set
 
     /** Held notes (for lane highlights) and the scrolling piano-roll history. */
     val heldNotes = mutableStateMapOf<Int, Int>()  // note -> velocity
@@ -67,11 +84,21 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
     init {
         instruments.forEach { refreshParams(it.index) }
         fxParams.forEach { fxValues[it.index] = engine.fxParamValue(it.index) }
+        rhythmParams.forEach { rhythmValues[it.index] = engine.rhythmParamValue(it.index) }
         engine.selectInstrument(selected)
         midi.open()
         viewModelScope.launch {
             romPrograms = withContext(Dispatchers.IO) { library.scan() }
             romPrograms.firstOrNull()?.let { loadRomProgram(it, andSelect = false) }
+        }
+        // Beat lights and chord name: 30 updates a second is plenty for the eye.
+        viewModelScope.launch {
+            while (isActive) {
+                val st = engine.rhythmState()
+                val next = RhythmUi(st[0] == 1, st[1] == 1, st[2], st[3], st[4], engine.chordName)
+                if (next != rhythm) rhythm = next
+                delay(33)
+            }
         }
         // Programs replaced on the audio thread are freed here, never there.
         viewModelScope.launch {
@@ -111,6 +138,23 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
         fxValues[param] = v
         engine.setFxParam(param, v)
     }
+
+    fun setRhythm(param: Int, v: Int) {
+        rhythmValues[param] = v
+        engine.setRhythmParam(param, v)
+    }
+
+    fun rhythmValue(id: String): Int {
+        val p = rhythmParams.first { it.id == id }
+        return rhythmValues[p.index] ?: p.init
+    }
+
+    fun rhythmStartStop() = engine.rhythmStartStop()
+    fun rhythmFill() = engine.rhythmFill()
+
+    /** Lowest note that still goes to the instrument, or null when the whole keyboard does. */
+    val chordZoneBelow: Int?
+        get() = if (rhythmValue("ACMP") == 0) null else rhythmValue("SPLT")
 
     /** Re-read values the engine may have changed itself (a program's envelope). */
     private fun refreshParams(instrument: Int) {

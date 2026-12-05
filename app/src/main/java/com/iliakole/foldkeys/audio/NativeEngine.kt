@@ -11,6 +11,8 @@ data class ParamSpec(
     val max: Int,
     val init: Int,
     val type: String,
+    /** Display names for "strings" parameters, when the engine provides them. */
+    val options: List<String> = emptyList(),
 ) {
     companion object {
         fun parse(index: Int, s: String): ParamSpec {
@@ -62,6 +64,21 @@ class NativeEngine(assets: AssetManager) : AutoCloseable {
     val fxParams: List<ParamSpec> by lazy {
         (0 until nativeFxParamCount(handle)).map { ParamSpec.parse(it, nativeFxParamInfo(handle, it)) }
     }
+
+    /** The Casio-style rhythm section: style, tempo, accompaniment, volumes. */
+    val rhythmParams: List<ParamSpec> by lazy {
+        (0 until nativeRhythmParamCount(handle)).map {
+            ParamSpec.parse(it, nativeRhythmParamInfo(handle, it))
+                .copy(options = nativeRhythmOptions(handle, it).toList())
+        }
+    }
+    fun rhythmParamValue(param: Int): Int = nativeRhythmParamValue(handle, param)
+    fun setRhythmParam(param: Int, value: Int) = nativeSetRhythmParam(handle, param, value)
+    fun rhythmStartStop() = nativeRhythmCommand(handle, 0)
+    fun rhythmFill() = nativeRhythmCommand(handle, 1)
+    /** [playing, armed, step, stepsPerBar, stepsPerBeat] */
+    fun rhythmState(): IntArray = nativeRhythmState(handle)
+    val chordName: String get() = nativeChordName(handle)
 
     fun paramValue(instrument: Int, param: Int): Int = nativeParamValue(handle, instrument, param)
     fun fxParamValue(param: Int): Int = nativeFxParamValue(handle, param)
@@ -117,6 +134,14 @@ class NativeEngine(assets: AssetManager) : AutoCloseable {
     private external fun nativeSetBend(h: Long, s: Float)
     private external fun nativeSetMasterGain(h: Long, g: Float)
     private external fun nativeActiveVoices(h: Long): Int
+    private external fun nativeRhythmParamCount(h: Long): Int
+    private external fun nativeRhythmParamInfo(h: Long, p: Int): String
+    private external fun nativeRhythmParamValue(h: Long, p: Int): Int
+    private external fun nativeRhythmOptions(h: Long, p: Int): Array<String>
+    private external fun nativeSetRhythmParam(h: Long, p: Int, v: Int)
+    private external fun nativeRhythmCommand(h: Long, c: Int)
+    private external fun nativeRhythmState(h: Long): IntArray
+    private external fun nativeChordName(h: Long): String
     private external fun nativeLoadRomplerProgram(h: Long, path: String): String?
     private external fun nativeLoadUserSample(h: Long, path: String, root: Int): String?
     private external fun nativeCollectGarbage(h: Long)

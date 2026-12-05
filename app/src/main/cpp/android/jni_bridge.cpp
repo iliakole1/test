@@ -136,6 +136,36 @@ FK_JNI(void, nativeSetBend)(JNIEnv *, jobject, jlong h, jfloat s) { N(h)->synth-
 FK_JNI(void, nativeSetMasterGain)(JNIEnv *, jobject, jlong h, jfloat g) { N(h)->synth->setMasterGain(g); }
 FK_JNI(jint, nativeActiveVoices)(JNIEnv *, jobject, jlong h) { return N(h)->synth->activeVoices(); }
 
+// ---- rhythm section ----------------------------------------------------------
+FK_JNI(jint, nativeRhythmParamCount)(JNIEnv *, jobject, jlong) { return fk::Rhythm::paramCount(); }
+FK_JNI(jstring, nativeRhythmParamInfo)(JNIEnv *env, jobject, jlong, jint p) {
+  return paramString(env, fk::Rhythm::param(p));
+}
+FK_JNI(jint, nativeRhythmParamValue)(JNIEnv *, jobject, jlong h, jint p) { return N(h)->synth->rhythm().value(p); }
+FK_JNI(jobjectArray, nativeRhythmOptions)(JNIEnv *env, jobject, jlong, jint p) {
+  const auto opts = fk::Rhythm::options(p);
+  jobjectArray arr = env->NewObjectArray(static_cast<jsize>(opts.size()), env->FindClass("java/lang/String"), nullptr);
+  for (size_t k = 0; k < opts.size(); ++k) {
+    jstring s = env->NewStringUTF(opts[k].c_str());
+    env->SetObjectArrayElement(arr, static_cast<jsize>(k), s);
+    env->DeleteLocalRef(s);
+  }
+  return arr;
+}
+FK_JNI(void, nativeSetRhythmParam)(JNIEnv *, jobject, jlong h, jint p, jint v) { N(h)->synth->setRhythmParam(p, v); }
+FK_JNI(void, nativeRhythmCommand)(JNIEnv *, jobject, jlong h, jint c) { N(h)->synth->rhythmCommand(c); }
+/* [playing, armed, step, stepsPerBar, stepsPerBeat] */
+FK_JNI(jintArray, nativeRhythmState)(JNIEnv *env, jobject, jlong h) {
+  const fk::Rhythm &r = N(h)->synth->rhythm();
+  const jint v[5] = {r.playing() ? 1 : 0, r.armed() ? 1 : 0, r.stepIndex(), r.stepsPerBar(), r.stepsPerBeat()};
+  jintArray arr = env->NewIntArray(5);
+  env->SetIntArrayRegion(arr, 0, 5, v);
+  return arr;
+}
+FK_JNI(jstring, nativeChordName)(JNIEnv *env, jobject, jlong h) {
+  return env->NewStringUTF(fk::chordName(N(h)->synth->rhythm().chord()).c_str());
+}
+
 FK_JNI(jstring, nativeLoadRomplerProgram)(JNIEnv *env, jobject, jlong h, jstring path) {
   std::string err;
   const bool ok = N(h)->synth->loadRomplerProgram(str(env, path), &err);

@@ -58,10 +58,10 @@ fun FoldKeysApp(vm: SynthViewModel, activity: Activity) {
             InstrumentPanel(vm, haptics, { haptics = it }, m.windowInsetsPadding(WindowInsets.displayCutout))
         }
         val roll = @Composable { m: Modifier ->
-            NoteWaterfall(vm.layout, vm.heldNotes, vm.noteBars, { vm.layout = vm.layout.shifted(it) }, vm::pruneBars, m)
+            NoteWaterfall(vm.layout, vm.heldNotes, vm.noteBars, { vm.layout = vm.layout.shifted(it) }, vm::pruneBars, m, chordZoneBelow = vm.chordZoneBelow)
         }
         val keys = @Composable { m: Modifier ->
-            LaneKeyboard(vm.layout, vm.heldNotes, vm::noteOn, vm::noteOff, vm::expression, haptics, m)
+            LaneKeyboard(vm.layout, vm.heldNotes, vm::noteOn, vm::noteOff, vm::expression, haptics, m, chordZoneBelow = vm.chordZoneBelow)
         }
 
         when (val p = posture) {

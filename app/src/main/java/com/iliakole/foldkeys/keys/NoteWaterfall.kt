@@ -42,6 +42,7 @@ fun NoteWaterfall(
     onPrune: (olderThanNanos: Long) -> Unit,
     modifier: Modifier = Modifier,
     secondsVisible: Float = 4f,
+    chordZoneBelow: Int? = null,
 ) {
     var now by remember { mutableLongStateOf(System.nanoTime()) }
     LaunchedEffect(Unit) {
@@ -74,7 +75,7 @@ fun NoteWaterfall(
         },
     ) {
         Canvas(Modifier.matchParentSize()) {
-            drawLanes(layout, held, playing = false)
+            drawLanes(layout, held, playing = false, chordZoneBelow = chordZoneBelow)
             val pxPerNano = size.height / (secondsVisible * 1e9f)
             val laneW = size.width / layout.notes.size
             val inset = (laneW * 0.18f).coerceAtLeast(2f)
@@ -84,7 +85,8 @@ fun NoteWaterfall(
                 val top = size.height - (now - bar.startNanos) * pxPerNano
                 if (bottom < 0f) continue
                 val t = top.coerceAtLeast(0f)
-                val color = if (bar.endNanos == 0L) Palette.Orange else Palette.Orange.copy(alpha = 0.35f + 0.4f * bar.velocity / 127f)
+                val hue = if (chordZoneBelow != null && bar.note < chordZoneBelow) Palette.Green else Palette.Orange
+                val color = if (bar.endNanos == 0L) hue else hue.copy(alpha = 0.35f + 0.4f * bar.velocity / 127f)
                 drawRoundRect(color, Offset(left + inset, t), Size(w - 2 * inset, (bottom - t).coerceAtLeast(3f)), CornerRadius(5f, 5f))
             }
         }

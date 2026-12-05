@@ -5,6 +5,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,7 +45,7 @@ import com.iliakole.foldkeys.keys.Scale
 import com.iliakole.foldkeys.keys.noteName
 import kotlin.math.roundToInt
 
-private enum class Tab(val label: String) { Sound("Sound"), Keys("Keys"), Fx("FX") }
+private enum class Tab(val label: String) { Sound("Sound"), Rhythm("Rhythm"), Keys("Keys"), Fx("FX") }
 
 /** Everything that is not the keys: instrument, presets, parameters, layout, effects. */
 @Composable
@@ -59,6 +62,8 @@ fun InstrumentPanel(
             Spacer(Modifier.width(12.dp))
             Tab.entries.forEach { t -> Pill(t.label, tab == t) { tab = t } }
             Spacer(Modifier.weight(1f))
+            RhythmTransport(vm, compact = true)
+            Spacer(Modifier.width(10.dp))
             Text(
                 vm.status.ifEmpty { vm.instruments[vm.selected].name },
                 color = if (vm.status.isEmpty()) Palette.TextDim else Palette.Orange,
@@ -68,6 +73,7 @@ fun InstrumentPanel(
         Spacer(Modifier.height(6.dp))
         when (tab) {
             Tab.Sound -> SoundTab(vm)
+            Tab.Rhythm -> RhythmTab(vm)
             Tab.Keys -> KeysTab(vm, haptics, onHaptics)
             Tab.Fx -> ParamGrid(vm.fxParams, { vm.fxValues[it.index] ?: it.init }, { p, v -> vm.setFx(p.index, v) })
         }
@@ -118,6 +124,70 @@ private fun SoundTab(vm: SynthViewModel) {
         { vm.value(inst.index, it.index) },
         { p, v -> vm.setParam(inst.index, p.index, v) },
     )
+}
+
+/** Start/Stop (or "Wait" while sync-armed), Fill, beat lights and the current chord. */
+@Composable
+private fun RhythmTransport(vm: SynthViewModel, compact: Boolean) {
+    val r = vm.rhythm
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val label = when {
+            r.playing -> "Stop"
+            r.armed -> "Wait…"
+            else -> "Start"
+        }
+        Pill(label, r.playing || r.armed) { vm.rhythmStartStop() }
+        if (!compact || r.playing) Pill("Fill", false) { vm.rhythmFill() }
+        Spacer(Modifier.width(4.dp))
+        repeat(r.beatsPerBar) { b ->
+            val on = r.playing && r.beat == b
+            Box(
+                Modifier.padding(horizontal = 2.dp).size(if (b == 0) 10.dp else 8.dp)
+                    .background(if (on) (if (b == 0) Palette.Orange else Palette.Text) else Palette.Line, CircleShape),
+            )
+        }
+        if (r.chord.isNotEmpty() && vm.chordZoneBelow != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(r.chord, color = Palette.Green, fontWeight = FontWeight.Bold, fontSize = if (compact) 13.sp else 22.sp)
+        }
+    }
+}
+
+@Composable
+private fun RhythmTab(vm: SynthViewModel) {
+    val params = vm.rhythmParams
+    fun p(id: String) = params.first { it.id == id }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RhythmTransport(vm, compact = false)
+        Spacer(Modifier.weight(1f))
+        Text("Sync", color = Palette.TextDim, fontSize = 12.sp)
+        Switch(vm.rhythmValue("SYNC") != 0, { vm.setRhythm(p("SYNC").index, if (it) 1 else 0) })
+    }
+    OptionRow(vm, p("STYL"))
+    OptionRow(vm, p("ACMP"))
+    if (vm.chordZoneBelow != null) {
+        Text(
+            if (vm.rhythmValue("ACMP") == 1)
+                "Green lanes pick the chord. One key = major, add keys to its left: 1 = minor, 2 = 7th, 3 = m7."
+            else "Green lanes pick the chord: play it in any inversion.",
+            color = Palette.TextDim, fontSize = 11.sp,
+        )
+        OptionRow(vm, p("CTON"))
+    }
+    ParamGrid(
+        params.filter { it.id in setOf("TMPO", "RVOL", "BVOL", "CVOL", "SPLT", "LOFI") },
+        { vm.rhythmValues[it.index] ?: it.init },
+        { sp, v -> vm.setRhythm(sp.index, v) },
+    )
+}
+
+@Composable
+private fun OptionRow(vm: SynthViewModel, p: ParamSpec) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        Text(p.label.uppercase(), color = Palette.TextDim, fontSize = 10.sp, modifier = Modifier.padding(end = 6.dp))
+        val current = vm.rhythmValues[p.index] ?: p.init
+        p.options.forEachIndexed { i, name -> Pill(name, current == i) { vm.setRhythm(p.index, i) } }
+    }
 }
 
 @Composable
@@ -222,6 +292,7 @@ private fun format(p: ParamSpec, v: Int): String = when (p.type) {
     "semi" -> if (v > 0) "+$v st" else "$v st"
     "onoff" -> if (v != 0) "On" else "Off"
     "note" -> noteName(v)
-    "strings" -> ENUM_NAMES[p.id]?.getOrNull(v) ?: v.toString()
+    "strings" -> p.options.getOrNull(v) ?: ENUM_NAMES[p.id]?.getOrNull(v) ?: v.toString()
+    "bpm" -> "$v bpm"
     else -> if (p.max == 1023) "${(v * 100f / 1023f).roundToInt()}%" else v.toString()
 }

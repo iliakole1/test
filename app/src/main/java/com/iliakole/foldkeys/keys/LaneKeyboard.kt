@@ -39,6 +39,7 @@ fun LaneKeyboard(
     onExpression: (Float) -> Unit,
     haptics: Boolean,
     modifier: Modifier = Modifier,
+    chordZoneBelow: Int? = null,
 ) {
     val view = LocalView.current
     val currentLayout by rememberUpdatedState(layout)
@@ -118,7 +119,7 @@ fun LaneKeyboard(
         },
     ) {
         Canvas(Modifier.matchParentSize()) {
-            drawLanes(layout, held, playing = true)
+            drawLanes(layout, held, playing = true, chordZoneBelow = chordZoneBelow)
             val notes = layout.notes
             val laneW = size.width / notes.size
             notes.forEachIndexed { i, note ->
@@ -136,7 +137,7 @@ fun LaneKeyboard(
 }
 
 /** Lanes as both the keyboard and the piano roll draw them. */
-fun DrawScope.drawLanes(layout: LaneLayout, held: Map<Int, Int>, playing: Boolean) {
+fun DrawScope.drawLanes(layout: LaneLayout, held: Map<Int, Int>, playing: Boolean, chordZoneBelow: Int? = null) {
     val notes = layout.notes
     if (notes.isEmpty()) return
     val laneW = size.width / notes.size
@@ -150,9 +151,14 @@ fun DrawScope.drawLanes(layout: LaneLayout, held: Map<Int, Int>, playing: Boolea
         val left = i * laneW + gap / 2
         val alpha = if (playing) 1f else 0.55f
         drawRoundRect(base.copy(alpha = alpha), Offset(left, 0f), Size(laneW - gap, size.height), CornerRadius(6f, 6f))
+        // Accompaniment chord zone: green, like the chord keys on a Casio.
+        if (chordZoneBelow != null && note < chordZoneBelow) {
+            drawRoundRect(Palette.Green.copy(alpha = if (playing) 0.16f else 0.10f), Offset(left, 0f), Size(laneW - gap, size.height), CornerRadius(6f, 6f))
+        }
         held[note]?.let { vel ->
+            val hot = if (chordZoneBelow != null && note < chordZoneBelow) Palette.Green else Palette.Orange
             drawRoundRect(
-                Palette.Orange.copy(alpha = if (playing) 0.35f + 0.5f * vel / 127f else 0.25f),
+                hot.copy(alpha = if (playing) 0.35f + 0.5f * vel / 127f else 0.25f),
                 Offset(left, 0f), Size(laneW - gap, size.height), CornerRadius(6f, 6f),
             )
         }
