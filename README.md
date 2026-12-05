@@ -76,6 +76,13 @@ Open the folder in Android Studio and run on the Fold. Versions are in
 compileSdk 37). The NDK and CMake 3.22.1 install from the SDK Manager on first
 sync.
 
+## Get the APK without Android Studio
+
+Push this folder to a GitHub repo. `.github/workflows/build-apk.yml` builds a
+debug APK on every push and attaches it to a release called **latest**. On the
+phone, open the repo, then Releases, then tap `FoldKeys.apk`. Allow your browser
+to install unknown apps when Android asks.
+
 ## Tests (no phone needed)
 
 ```

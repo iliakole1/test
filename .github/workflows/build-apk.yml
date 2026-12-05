@@ -1,0 +1,43 @@
+# Builds an installable APK on every push and attaches it to a release named
+# "latest". Open the repo's Releases page on the phone and tap the .apk.
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The engine tests need no Android SDK; run them first, they are quick.
+      - name: Engine tests (host)
+        run: make -C host test
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk FoldKeys.apk
+
+      - name: Publish to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest FoldKeys.apk \
+            --title "FoldKeys (latest build)" \
+            --notes "Built from ${GITHUB_SHA::7}. Download FoldKeys.apk on the phone and open it to install." \
+            --target "$GITHUB_SHA"
