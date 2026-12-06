@@ -70,7 +70,7 @@ class Sequencer {
   void stopAll(Instrument &out);
 
   void setTransportRunning(bool running) { transportRunning_ = running; }
-  bool wantsTransport() const { return playing_ || pendingStart_ >= 0; }
+  bool wantsTransport() const { return playing_ || pendingStart_ != -1; }
   bool countingIn() const { return countIn_; }
   bool recording() const { return recording_; }
 

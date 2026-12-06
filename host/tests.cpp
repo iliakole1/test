@@ -547,6 +547,35 @@ static void testSequencer() {
   CHECK(!seq.wantsTransport(), "did not stop");
 }
 
+/* Recording through the whole Synth, from a stopped transport: count-in,
+ * then a played note lands in the pattern. (The bug this guards: the
+ * transport never started for a pending recording.) */
+static void testSeqRecordFromStopped(Synth &synth) {
+  std::printf("seq record from stopped\n");
+  std::vector<SeqNote> notes;
+  SeqInfo info;
+  synth.selectInstrument(0);
+  synth.seqCommand(Sequencer::kPattern, 3);
+  synth.seqCommand(Sequencer::kRecord, 0);
+  renderFrames(synth, 4800);
+  synth.seqSnapshot(notes, info);
+  CHECK(info.countIn && !info.playing, "no count-in (countIn %d playing %d)", info.countIn, info.playing);
+  renderFrames(synth, 48000 * 2);  // a bar at 112 bpm is 2.14 s
+  renderFrames(synth, 4800);
+  synth.seqSnapshot(notes, info);
+  CHECK(info.playing && info.recording, "recording did not start (playing %d)", info.playing);
+  synth.noteOn(62, 100);
+  renderFrames(synth, 9600);
+  synth.noteOff(62);
+  renderFrames(synth, 4800);
+  synth.seqSnapshot(notes, info);
+  CHECK(notes.size() == 1 && notes[0].note == 62 && notes[0].length > 0, "played note not recorded (%zu)", notes.size());
+  synth.seqCommand(Sequencer::kPlayStop, 0);
+  synth.seqCommand(Sequencer::kClear, 0);
+  synth.seqCommand(Sequencer::kPattern, 0);
+  renderSeconds(synth, 0.5f);
+}
+
 /* Rhythm running: a sequencer started mid-bar waits for the bar line. */
 static void testTransportSync(Synth &synth) {
   std::printf("transport sync\n");
@@ -589,6 +618,7 @@ int main() {
   testRhythm(synth);
   testOggPacks(synth);
   testTransportSync(synth);
+  testSeqRecordFromStopped(synth);
   std::printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
   return g_fail ? 1 : 0;
 }
