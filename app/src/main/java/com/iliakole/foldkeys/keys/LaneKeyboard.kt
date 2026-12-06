@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -144,7 +145,7 @@ fun LaneKeyboard(
         }
     }
 
-    Box(modifier.then(if (locked) play else arrange)) {
+    Box(modifier.clipToBounds().then(if (locked) play else arrange)) {
         Canvas(Modifier.matchParentSize()) {
             drawKeys(layout, held, chordZoneBelow)
             for (k in layout.keys(size.width)) {

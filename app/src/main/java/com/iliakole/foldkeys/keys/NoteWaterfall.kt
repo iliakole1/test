@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -60,7 +61,7 @@ fun NoteWaterfall(
     val shift by rememberUpdatedState(onShift)
 
     Box(
-        modifier.pointerInput(Unit) {
+        modifier.clipToBounds().pointerInput(Unit) {
             detectHorizontalDragGestures { change, dx ->
                 change.consume()
                 val l = currentLayout

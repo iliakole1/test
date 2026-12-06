@@ -1,5 +1,7 @@
 package com.iliakole.foldkeys.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,55 +39,59 @@ fun SoundBrowser(vm: SynthViewModel, onImportSfz: () -> Unit, onLoadWav: () -> U
     var category by rememberSaveable { mutableStateOf(vm.tone?.category ?: TONE_CATEGORIES.first()) }
     val list = vm.tones.filter { it.category == category }
 
-    Column(modifier.padding(horizontal = 18.dp).padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.padding(horizontal = 18.dp).padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(66.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Lcd(Modifier.weight(1f).fillMaxHeight()) {
-                LcdText("${category.uppercase()} · ${list.count { it.playable }} TONES", 13.sp, dim = true)
-                LcdText(vm.tone?.let { "%02d %s".format(it.number, it.name.uppercase()) } ?: "", 26.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+                    LcdText(vm.tone?.let { "%02d %s".format(it.number, it.name.uppercase()) } ?: "", 24.sp, Modifier.weight(1f))
+                    LcdText("${category.uppercase()} · ${list.count { it.playable }}", 13.sp, dim = true)
+                }
             }
             DoneButton { vm.screen = SynthViewModel.Screen.Play }
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column(Modifier.width(160.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                TONE_CATEGORIES.forEach { cat ->
-                    RubberButton(
-                        { category = cat }, Modifier.fillMaxWidth().weight(1f, fill = true),
-                        color = if (cat == category) Hw.RubberSel else Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 10.dp,
-                    ) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Led(cat == category, Palette.Orange)
-                            ButtonLabel(cat, 12.sp)
-                        }
+        // Categories: one scrolling row of buttons, so none gets squashed.
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TONE_CATEGORIES.forEach { cat ->
+                RubberButton(
+                    { category = cat }, Modifier.height(42.dp),
+                    color = if (cat == category) Hw.RubberSel else Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 10.dp,
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Led(cat == category, Palette.Orange, 7.dp)
+                        ButtonLabel(cat, 11.sp)
                     }
                 }
             }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(150.dp),
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(list, key = { it.number }) { t ->
-                    val selected = vm.tone?.number == t.number
-                    val isAction = !t.playable
-                    RubberButton(
-                        onClick = {
-                            when (t.action) {
-                                ToneAction.ImportSfz -> onImportSfz()
-                                ToneAction.LoadWav -> onLoadWav()
-                                else -> vm.pickTone(t.number - 1)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(40.dp),
-                        color = when { selected -> Palette.Orange; isAction -> Hw.Body; else -> Hw.Small },
-                        shadow = if (selected) Hw.OrangeShadow else Hw.SmallShadow,
-                        contentColor = if (selected) Hw.Body else if (isAction) Palette.Orange else Palette.Text,
-                        depth = 3.dp, corner = 9.dp,
-                    ) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (isAction) "+" else "%02d".format(t.number), fontFamily = Hw.Dot, fontSize = 13.sp)
-                            Text(t.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(150.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(list, key = { it.number }) { t ->
+                val selected = vm.tone?.number == t.number
+                val isAction = !t.playable
+                RubberButton(
+                    onClick = {
+                        when (t.action) {
+                            ToneAction.ImportSfz -> onImportSfz()
+                            ToneAction.LoadWav -> onLoadWav()
+                            else -> vm.pickTone(t.number - 1)
                         }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    color = when { selected -> Palette.Orange; isAction -> Hw.Body; else -> Hw.Small },
+                    shadow = if (selected) Hw.OrangeShadow else Hw.SmallShadow,
+                    contentColor = if (selected) Hw.Body else if (isAction) Palette.Orange else Palette.Text,
+                    depth = 3.dp, corner = 9.dp,
+                ) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (isAction) "+" else "%02d".format(t.number), fontFamily = Hw.Dot, fontSize = 13.sp)
+                        Text(t.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -181,15 +181,18 @@ private fun LockButton(locked: Boolean, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val ink = if (locked) Palette.Text else Hw.Body
-            Canvas(Modifier.size(width = 10.dp, height = 13.dp)) {
-                val bodyTop = size.height * 0.45f
+            Canvas(Modifier.size(width = 11.dp, height = 14.dp)) {
+                val stroke = 2.dp.toPx()
+                val bodyTop = size.height * 0.48f
                 drawRoundRect(ink, Offset(0f, bodyTop), Size(size.width, size.height - bodyTop), CornerRadius(2f, 2f))
-                val shackleRight = if (locked) size.width * 0.8f else size.width * 1.25f
-                drawArc(
-                    ink, 180f, 180f, useCenter = false,
-                    topLeft = Offset(size.width * 0.2f, 0f), size = Size(shackleRight - size.width * 0.2f, bodyTop * 1.4f),
-                    style = Stroke(width = 2.dp.toPx()),
-                )
+                // Shackle: closed sits in both sides of the body; open swings up and off to the right.
+                val l = size.width * 0.22f
+                val r = size.width * 0.78f
+                val lift = if (locked) 0f else size.height * 0.16f
+                val arcH = bodyTop * 0.9f
+                drawArc(ink, 180f, 180f, useCenter = false, topLeft = Offset(l, -lift), size = Size(r - l, arcH), style = Stroke(stroke))
+                drawLine(ink, Offset(r, arcH / 2 - lift), Offset(r, bodyTop - lift), stroke)
+                if (locked) drawLine(ink, Offset(l, arcH / 2), Offset(l, bodyTop), stroke)
             }
             ButtonLabel(if (locked) "Lock" else "Move", 10.sp)
         }
