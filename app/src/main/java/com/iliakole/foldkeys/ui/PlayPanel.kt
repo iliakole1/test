@@ -106,53 +106,36 @@ fun RhythmBlock(vm: SynthViewModel, modifier: Modifier = Modifier) {
     val r = vm.rhythm
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Silk("Rhythm")
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RubberButton(
-                vm::rhythmStartStop, Modifier.weight(1.4f).fillMaxHeight(),
-                color = Palette.Orange, shadow = Hw.OrangeShadow, contentColor = Hw.Body,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Led(r.playing && r.beat == 0 || r.armed, Color.White, 8.dp)
-                    ButtonLabel(if (r.playing) "Stop" else if (r.armed) "Wait…" else "Start", 15.sp)
-                }
-            }
-            RubberButton(vm::rhythmFill, Modifier.weight(1f).fillMaxHeight()) { ButtonLabel("Fill", 13.sp) }
-            val sync = vm.rhythmValue("SYNC") != 0
-            RubberButton({ vm.setRhythmById("SYNC", if (sync) 0 else 1) }, Modifier.weight(1f).fillMaxHeight()) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Led(sync)
-                    ButtonLabel("Sync", 13.sp)
+        Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ArcadeButton(
+                if (r.playing) "Stop" else if (r.armed) "Wait" else "Start",
+                led = r.playing && r.beat == 0 || r.armed, onClick = vm::rhythmStartStop, size = 64.dp,
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RubberButton(vm::rhythmFill, Modifier.fillMaxWidth().height(32.dp), depth = 3.dp, corner = 7.dp) { ButtonLabel("Fill", 11.sp) }
+                val sync = vm.rhythmValue("SYNC") != 0
+                RubberButton({ vm.setRhythmById("SYNC", if (sync) 0 else 1) }, Modifier.fillMaxWidth().height(32.dp), depth = 3.dp, corner = 7.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Led(sync, Color(0xFF56E08F), 7.dp)
+                        ButtonLabel("Sync", 11.sp)
+                    }
                 }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Silk("Tempo", Modifier.width(52.dp))
-            RubberButton({ vm.nudgeRhythm("TMPO", -2) }, Modifier.size(width = 48.dp, height = 40.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 10.dp) { ButtonLabel("−", 18.sp) }
-            Box(
-                Modifier.weight(1f).height(37.dp).clip(RoundedCornerShape(10.dp)).background(Hw.Bezel),
-                contentAlignment = Alignment.Center,
-            ) { Text("${vm.rhythmValue("TMPO")}", fontFamily = Hw.Dot, fontSize = 20.sp, color = Color(0xFFFF9A4D)) }
-            RubberButton({ vm.nudgeRhythm("TMPO", 2) }, Modifier.size(width = 48.dp, height = 40.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 10.dp) { ButtonLabel("+", 18.sp) }
+            Silk("Tempo", Modifier.width(48.dp))
+            RubberButton({ vm.nudgeRhythm("TMPO", -2) }, Modifier.size(width = 44.dp, height = 38.dp), depth = 3.dp, corner = 7.dp) { ButtonLabel("−", 17.sp) }
+            LedReadout("${vm.rhythmValue("TMPO")}", Modifier.weight(1f).height(34.dp))
+            RubberButton({ vm.nudgeRhythm("TMPO", 2) }, Modifier.size(width = 44.dp, height = 38.dp), depth = 3.dp, corner = 7.dp) { ButtonLabel("+", 17.sp) }
         }
     }
 }
+
 
 @Composable
 fun AccompSelector(vm: SynthViewModel, modifier: Modifier = Modifier) {
-    val current = vm.rhythmValue("ACMP")
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Silk("Accomp")
-        listOf("Off", "Casio Chord", "Fingered").forEachIndexed { i, name ->
-            RubberButton(
-                { vm.setRhythmById("ACMP", i) }, Modifier.fillMaxWidth().height(26.dp),
-                color = if (current == i) Hw.RubberSel else Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 8.dp,
-            ) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Led(current == i, if (i == 0) Palette.Text else Palette.Green, 7.dp)
-                    Text(name.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, color = Palette.Text, maxLines = 1)
-                }
-            }
-        }
+        ThreeWayToggle(vm.rhythmValue("ACMP"), listOf("Off", "Casio", "Fing."), { vm.setRhythmById("ACMP", it) })
     }
 }
-

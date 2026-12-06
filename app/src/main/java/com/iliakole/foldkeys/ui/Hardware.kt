@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -80,9 +83,9 @@ object Hw {
 
 /** Silkscreen label printed on the panel. */
 @Composable
-fun Silk(text: String, modifier: Modifier = Modifier, color: Color = Hw.Silk, size: TextUnit = 10.sp) {
+fun Silk(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, size: TextUnit = 10.sp) {
     Text(
-        text.uppercase(), modifier = modifier, color = color, fontSize = size,
+        text.uppercase(), modifier = modifier, color = if (color == Color.Unspecified) LocalFinish.current.ink else color, fontSize = size,
         fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, maxLines = 1,
     )
 }
@@ -90,9 +93,26 @@ fun Silk(text: String, modifier: Modifier = Modifier, color: Color = Hw.Silk, si
 /** The LCD: a recessed bezel around a grey-green screen. Content draws in LCD ink. */
 @Composable
 fun Lcd(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(Hw.Bezel).padding(9.dp)) {
+    Box(
+        modifier.clip(RoundedCornerShape(12.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF0B0C0E), Color(0xFF1D1E22))))
+            .drawBehind {
+                // Recess: dark lip along the top, a hairline of light along the bottom edge.
+                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), endY = 6.dp.toPx()))
+                drawRect(Color.White.copy(alpha = 0.35f), Offset(0f, size.height - 1f), Size(size.width, 1f))
+            }
+            .padding(9.dp),
+    ) {
         Column(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Hw.Lcd)
+            Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
+                .drawBehind {
+                    drawRect(Brush.radialGradient(listOf(Color(0xFFC3D0AD), Hw.Lcd, Color(0xFF8E9C7A)), center = Offset(size.width / 2, size.height * 0.4f), radius = size.width * 0.7f))
+                }
+                .drawWithContent {
+                    drawContent()
+                    // Glass: one soft diagonal reflection.
+                    drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.26f), Color.Transparent), start = Offset.Zero, end = Offset(size.width * 0.38f, size.height * 0.9f)))
+                }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -138,7 +158,9 @@ fun RubberButton(
         // The face sizes the button: it fills a fixed size, or wraps its
         // content when the parent leaves a dimension open (a scrolling row).
         Box(
-            Modifier.fillMaxSize().offset(y = if (pressed) depth - 1.dp else 0.dp).clip(shape).background(color)
+            Modifier.fillMaxSize().offset(y = if (pressed) depth - 1.dp else 0.dp).clip(shape)
+                .background(Brush.verticalGradient(listOf(color.lit(if (pressed) 0.08f else 0.2f), color)))
+                .drawBehind { drawRect(Color.White.copy(alpha = 0.22f), Offset.Zero, Size(size.width, 1.dp.toPx())) }
                 .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -185,29 +207,40 @@ fun Knob(
             }.clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { focus() },
             contentAlignment = Alignment.Center,
         ) {
+            val ink = LocalFinish.current.ink
             Canvas(Modifier.size(size + 8.dp)) {
                 val r = this.size.minDimension / 2
                 val c = Offset(this.size.width / 2, this.size.height / 2)
-                // Ring (focus) and the arc of travel
-                drawCircle(if (focused) Palette.Orange else Hw.LedOff, r, c)
-                drawArc(
-                    Hw.Line, 135f, 270f, useCenter = false,
-                    topLeft = Offset(c.x - r + 2f, c.y - r + 2f), size = Size(2 * r - 4f, 2 * r - 4f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(3f),
+                // Printed scale: 11 ticks from -135° to +135°, the focused knob's in orange.
+                for (t in 0..10) {
+                    val a = Math.toRadians((-225.0 + t * 27.0))
+                    val o = Offset(c.x + (r - 1f) * kotlin.math.cos(a).toFloat(), c.y + (r - 1f) * kotlin.math.sin(a).toFloat())
+                    val i = Offset(c.x + (r - 5f) * kotlin.math.cos(a).toFloat(), c.y + (r - 5f) * kotlin.math.sin(a).toFloat())
+                    drawLine(if (focused) Palette.Orange else ink.copy(alpha = 0.75f), i, o, 1.5f)
+                }
+                val body = r - 8f
+                drawCircle(Color.Black.copy(alpha = 0.35f), body, c.copy(y = c.y + 6f))
+                // Knurled skirt.
+                for (k in 0 until 72) {
+                    drawArc(
+                        if (k % 2 == 0) Color(0xFF1B1C1F) else Color(0xFF2E3035), k * 5f, 5f, useCenter = true,
+                        topLeft = Offset(c.x - body, c.y - body), size = Size(body * 2, body * 2),
+                    )
+                }
+                drawCircle(
+                    Brush.radialGradient(listOf(Color(0xFF55585F), Color(0xFF202125)), center = Offset(c.x - body * 0.25f, c.y - body * 0.4f), radius = body * 1.2f),
+                    body * 0.78f, c,
                 )
                 drawArc(
-                    Palette.Orange.copy(alpha = 0.55f), 135f, 270f * (fraction ?: 0f), useCenter = false,
-                    topLeft = Offset(c.x - r + 2f, c.y - r + 2f), size = Size(2 * r - 4f, 2 * r - 4f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(3f),
+                    Palette.Orange.copy(alpha = 0.6f), 135f, 270f * (fraction ?: 0f), useCenter = false,
+                    topLeft = Offset(c.x - r + 7f, c.y - r + 7f), size = Size(2 * r - 14f, 2 * r - 14f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(2f),
                 )
-                val body = r - 9f
-                drawCircle(Hw.SmallShadow, body, c.copy(y = c.y + 5f))
-                drawCircle(Hw.Small, body, c)
             }
             Box(Modifier.size(size - 10.dp).rotate(-135f + 270f * (fraction ?: 0f))) {
                 Box(
-                    Modifier.align(Alignment.TopCenter).padding(top = 4.dp).size(width = 4.dp, height = size * 0.26f)
-                        .clip(RoundedCornerShape(2.dp)).background(Palette.Orange),
+                    Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(width = 3.dp, height = size * 0.24f)
+                        .clip(RoundedCornerShape(2.dp)).background(Color(0xFFF2EFE8)),
                 )
             }
         }
@@ -219,7 +252,7 @@ fun Knob(
 @Composable
 fun Stepper(label: String, onPrev: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier, extra: (@Composable () -> Unit)? = null) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label.uppercase(), color = Hw.Silk, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.size(width = 44.dp, height = 14.dp))
+        Text(label.uppercase(), color = LocalFinish.current.ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.size(width = 44.dp, height = 14.dp))
         RubberButton(onPrev, Modifier.size(width = 48.dp, height = 44.dp), depth = 3.dp, corner = 10.dp) { ButtonLabel("◀", 13.sp) }
         RubberButton(onNext, Modifier.size(width = 48.dp, height = 44.dp), depth = 3.dp, corner = 10.dp) { ButtonLabel("▶", 13.sp) }
         extra?.invoke()

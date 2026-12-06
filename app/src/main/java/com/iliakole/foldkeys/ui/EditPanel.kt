@@ -124,6 +124,7 @@ private fun keyItems(vm: SynthViewModel): List<EditItem> {
         EditItem("Root", l.root / 11f, noteName(l.root).substringBefore('-'), 11) { vm.layout = l.copy(root = (it * 11).roundToInt()) },
         EditItem("Scale lock", if (l.scaleLock) 1f else 0f, if (l.scaleLock) "On" else "Off", 1) { vm.layout = l.withScaleLock(it > 0.5f) },
         EditItem("Haptics", if (vm.haptics) 1f else 0f, if (vm.haptics) "On" else "Off", 1) { vm.haptics = it > 0.5f },
+        EditItem("Finish", vm.finish.ordinal / 2f, vm.finish.label, 2) { vm.finish = Finish.entries[(it * 2).roundToInt()] },
     )
 }
 

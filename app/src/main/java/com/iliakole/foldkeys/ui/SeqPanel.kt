@@ -40,7 +40,7 @@ private val Q_TICKS = listOf(0, 48, 24, 32, 12)
  * up from the bottom. Tap an empty spot to add a note, tap a note to remove it.
  */
 @Composable
-fun SeqPanel(vm: SynthViewModel, modifier: Modifier = Modifier) {
+fun SeqPanel(vm: SynthViewModel, modifier: Modifier = Modifier, keysStart: androidx.compose.ui.unit.Dp = 18.dp) {
     val s = vm.seq
     Column(modifier.padding(horizontal = 18.dp).padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().height(66.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -98,7 +98,8 @@ fun SeqPanel(vm: SynthViewModel, modifier: Modifier = Modifier) {
             ) { Row(Modifier.padding(horizontal = 12.dp)) { ButtonLabel("Clear", 11.sp) } }
         }
 
-        PatternGrid(vm, Modifier.fillMaxWidth().weight(1f))
+        // Columns line up with the keys below, which start after the left-hand controller.
+        PatternGrid(vm, Modifier.fillMaxWidth().weight(1f).padding(start = (keysStart - 18.dp).coerceAtLeast(0.dp)))
     }
 }
 

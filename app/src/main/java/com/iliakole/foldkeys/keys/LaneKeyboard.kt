@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerId
@@ -152,10 +153,10 @@ fun LaneKeyboard(
                 if (k.black || k.note % 12 != 0) continue
                 val text = measurer.measure(
                     noteName(k.note),
-                    TextStyle(color = Color(0xFF6F6A62), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    TextStyle(color = Color(0xFF9A9387), fontSize = 11.sp, fontWeight = FontWeight.Bold),
                 )
                 if (text.size.width < k.width) {
-                    drawText(text, topLeft = Offset(k.left + (k.width - text.size.width) / 2f, size.height - text.size.height - 16.dp.toPx()))
+                    drawText(text, topLeft = Offset(k.left + (k.width - text.size.width) / 2f, size.height - text.size.height - 22.dp.toPx()))
                 }
             }
             if (!locked) drawRect(Hw.Body.copy(alpha = 0.55f))
@@ -171,41 +172,58 @@ fun LaneKeyboard(
     }
 }
 
-/** Hardware keys: ivory and black, each on a lip it sinks onto when held. */
+/**
+ * Keys seen from above, as they lie on the flat half: the far ends run under
+ * the felt at the hinge, the front edges face you. A held key sinks, so less
+ * of its front shows. Light comes from the player's side.
+ */
 private fun DrawScope.drawKeys(layout: LaneLayout, held: Map<Int, Int>, chordZoneBelow: Int?) {
     val keys = layout.keys(size.width)
     if (keys.isEmpty()) return
-    val lip = 5.dp.toPx()
+    drawRect(Color(0xFF0A0A0B))  // the keybed between the keys
+    val r = CornerRadius(7.dp.toPx())
     for (k in keys) {
         val zone = chordZoneBelow != null && k.note < chordZoneBelow
         val down = held.containsKey(k.note)
         val hot = if (zone) Palette.Green else Palette.Orange
-        val gap = if (k.black) 0f else (k.width * 0.05f).coerceIn(1.5f, 4f)
+        if (k.black) {
+            val bh = size.height * LaneLayout.BLACK_LENGTH
+            val front = (if (down) 2.dp else 8.dp).toPx()
+            // Soft shadow to the right and onto the ivory behind.
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent), startX = k.right, endX = k.right + 6.dp.toPx()),
+                Offset(k.right, 0f), Size(6.dp.toPx(), bh),
+            )
+            drawRoundRect(Color(0xFF050506), Offset(k.left, 0f), Size(k.width, bh), CornerRadius(5.dp.toPx()))
+            drawRoundRect(
+                Brush.verticalGradient(
+                    if (down) listOf(Color(0xFF2A2B2F), Color(0xFF1C1D20))
+                    else listOf(Color(0xFF3B3D42), Color(0xFF141517), Color(0xFF0B0B0C)),
+                ),
+                Offset(k.left + 1f, 0f), Size(k.width - 2f, bh - front), CornerRadius(4.dp.toPx()),
+            )
+            if (!down) drawRect(Color.White.copy(alpha = 0.16f), Offset(k.left + 3f, bh - front - 2f), Size(k.width - 6f, 1.5f))
+            if (down) drawRoundRect(hot.copy(alpha = 0.5f), Offset(k.left + 1f, 0f), Size(k.width - 2f, bh - front), CornerRadius(4.dp.toPx()))
+            continue
+        }
+        val gap = (k.width * 0.04f).coerceIn(1.5f, 3f)
         val left = k.left + gap / 2
         val w = k.width - gap
-        val h = if (k.black) size.height * LaneLayout.BLACK_LENGTH else size.height
-        val faceH = h - lip
-        val dy = if (down) lip - 1f else 0f
-        val (face, shadow) = when {
-            k.black -> Hw.BlackKey to Hw.BlackKeyShadow
-            zone -> Hw.ZoneIvory to Hw.ZoneShadow
-            else -> Hw.Ivory to Hw.IvoryShadow
-        }
-        val radius = if (k.black) CornerRadius(7f, 7f) else CornerRadius(10f, 10f)
-        if (k.black) {
-            // A dark surround, as the gap between real keys.
-            drawRoundRect(Hw.Body, Offset(left - 2f, -2f), Size(w + 4f, h + 3f), radius)
-        }
-        drawRoundRect(shadow, Offset(left, lip), Size(w, faceH), radius)
-        drawRoundRect(if (down) hot else face, Offset(left, dy), Size(w, faceH), radius)
-        if (!layout.inScale(k.note) && !down) drawRoundRect(Hw.Body.copy(alpha = 0.45f), Offset(left, dy), Size(w, faceH), radius)
-        if (k.black && !down) drawRect(Color.White.copy(alpha = 0.07f), Offset(left + 3f, dy + 3f), Size(w - 6f, 2f))
+        val front = (if (down) 3.dp else 11.dp).toPx()
+        val top = size.height - front
+        val (a, b, c) = if (zone) Triple(Color(0xFFE6EFE7), Color(0xFFF1F7F1), Color(0xFFDDE9DF))
+        else Triple(Color(0xFFF3EFE6), Color(0xFFFBF8F1), Color(0xFFEFEAE0))
+        // Front face first (full key), then the top surface over it.
+        drawRoundRect(if (zone) Color(0xFF9FBBA6) else Color(0xFFBFB7A8), Offset(left, 0f), Size(w, size.height), r)
+        drawRoundRect(if (zone) Color(0xFFC7DACB) else Color(0xFFD9D2C4), Offset(left, 0f), Size(w, size.height - 1.dp.toPx()), r)
+        drawRect(Brush.verticalGradient(if (down) listOf(Color(0xFFE6DFD0), Color(0xFFDCD4C5)) else listOf(a, b, c)), Offset(left, 0f), Size(w, top))
+        if (down) drawRect(hot.copy(alpha = 0.45f), Offset(left, 0f), Size(w, top))
+        if (!layout.inScale(k.note)) drawRect(Color(0xFF1D1E22).copy(alpha = 0.35f), Offset(left, 0f), Size(w, size.height))
         if (layout.isRoot(k.note) && !down) {
-            drawRoundRect(
-                Palette.Orange, Offset(left + w * 0.3f, dy + faceH - 7.dp.toPx()), Size(w * 0.4f, 3.dp.toPx()), CornerRadius(4f, 4f),
-            )
+            drawRoundRect(Palette.Orange, Offset(left + w * 0.3f, top - 7.dp.toPx()), Size(w * 0.4f, 3.dp.toPx()), CornerRadius(4f, 4f))
         }
     }
+    // Black keys sit above the whites: draw them last.
 }
 
 /** The piano roll's background: a column per key, matching the keyboard below. */

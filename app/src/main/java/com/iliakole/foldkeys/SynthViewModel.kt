@@ -83,6 +83,16 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
     enum class Screen { Play, Sounds, Edit, Seq }
     var screen by mutableStateOf(Screen.Play)
     var haptics by mutableStateOf(true)
+    var finish by mutableStateOf(com.iliakole.foldkeys.ui.Finish.Silver)
+
+    /** Wheels: pitch -1..1 (springs back), mod 0..1. Mod adds to the keys' own slide. */
+    var pitchWheel by mutableStateOf(0f)
+        private set
+    var modWheel by mutableStateOf(0f)
+        private set
+    private var slide = 0f
+    fun setPitch(v: Float) { pitchWheel = v; engine.setBend(v * 2f) }
+    fun setMod(v: Float) { modWheel = v; engine.setExpression((v + slide).coerceIn(-1f, 1f)) }
     /** Keys locked = they play. Unlocked = drag/pinch arranges them. */
     var keysLocked by mutableStateOf(true)
 
@@ -429,7 +439,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun expression(x: Float) = engine.setExpression(x)
+    fun expression(x: Float) { slide = x; engine.setExpression((modWheel + x).coerceIn(-1f, 1f)) }
 
     /** Drops piano-roll bars that have scrolled off the top. */
     fun pruneBars(olderThanNanos: Long) {

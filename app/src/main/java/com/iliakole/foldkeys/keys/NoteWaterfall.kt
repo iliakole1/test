@@ -83,11 +83,13 @@ fun NoteWaterfall(
                 val t = top.coerceAtLeast(0f)
                 val hue = if (chordZoneBelow != null && bar.note < chordZoneBelow) Palette.Green else Palette.Orange
                 val color = if (bar.endNanos == 0L) hue else hue.copy(alpha = 0.35f + 0.4f * bar.velocity / 127f)
+                // Glow, then the bar itself: an LED strip behind dark glass.
+                drawRoundRect(hue.copy(alpha = 0.18f), Offset(k.left + inset - 4f, t - 4f), Size(k.width - 2 * inset + 8f, (bottom - t).coerceAtLeast(3f) + 8f), CornerRadius(8f, 8f))
                 drawRoundRect(color, Offset(k.left + inset, t), Size(k.width - 2 * inset, (bottom - t).coerceAtLeast(3f)), CornerRadius(5f, 5f))
             }
         }
         Text(
-            "drag to move range",
+            "drag to scroll",
             color = Palette.TextDim.copy(alpha = 0.6f),
             fontSize = 10.sp,
             modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
