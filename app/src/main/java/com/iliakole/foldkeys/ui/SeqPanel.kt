@@ -32,6 +32,12 @@ import com.iliakole.foldkeys.SynthViewModel
 import com.iliakole.foldkeys.keys.drawRollColumns
 
 val RecRed = Color(0xFFE5484D)
+
+private val PART_COLORS = listOf(
+    Color(0xFFFF7A1A), Color(0xFF3DBE7A), Color(0xFF4EA8FF), Color(0xFFE9C46A),
+    Color(0xFFC77DFF), Color(0xFFFF6B8B), Color(0xFF2EC4B6), Color(0xFFB5E48C),
+)
+fun partColor(part: Int): Color = if (part !in 0..254) PART_COLORS[0] else PART_COLORS[part % PART_COLORS.size]
 private val Q_LABELS = listOf("Q off", "Q 1/8", "Q 1/16", "Q 1/8T", "Q 1/32")
 private val Q_TICKS = listOf(0, 48, 24, 32, 12)
 
@@ -94,6 +100,9 @@ fun SeqPanel(vm: SynthViewModel, modifier: Modifier = Modifier, keysStart: andro
                 vm::seqUndo, Modifier.height(42.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 10.dp, enabled = s.canUndo,
             ) { Row(Modifier.padding(horizontal = 12.dp)) { ButtonLabel("Undo", 11.sp) } }
             RubberButton(
+                vm::seqSnap, Modifier.height(42.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 10.dp,
+            ) { Row(Modifier.padding(horizontal = 12.dp)) { ButtonLabel("Snap", 11.sp) } }
+            RubberButton(
                 vm::seqClear, Modifier.height(42.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 10.dp,
             ) { Row(Modifier.padding(horizontal = 12.dp)) { ButtonLabel("Clear", 11.sp) } }
         }
@@ -143,8 +152,9 @@ private fun PatternGrid(vm: SynthViewModel, modifier: Modifier) {
                 val top = y(n.start + maxOf(n.length, 6))
                 val bottom = y(n.start)
                 val inset = (k.width * 0.14f).coerceAtLeast(2f)
+                // Each recorded voice gets its own colour, so you can see what plays what.
                 drawRoundRect(
-                    Palette.Orange.copy(alpha = 0.55f + 0.45f * n.velocity / 127f),
+                    partColor(n.part).copy(alpha = 0.55f + 0.45f * n.velocity / 127f),
                     Offset(k.left + inset, top), Size(k.width - 2 * inset, (bottom - top).coerceAtLeast(4f)), CornerRadius(5f, 5f),
                 )
             }

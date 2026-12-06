@@ -236,7 +236,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- sequencer -----------------------------------------------------------
 
-    data class SeqNoteUi(val start: Int, val length: Int, val note: Int, val velocity: Int)
+    data class SeqNoteUi(val start: Int, val length: Int, val note: Int, val velocity: Int, val part: Int)
     data class SeqUi(
         val playing: Boolean = false,
         val recording: Boolean = false,
@@ -264,23 +264,61 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
             listOf(a[10] == 1, a[11] == 1, a[12] == 1, a[13] == 1), a[14], a[15] == 1,
         )
         if (next.version != seq.version) {
-            seqNotes = (16 until a.size step 4).map { SeqNoteUi(a[it], a[it + 1], a[it + 2], a[it + 3]) }
+            seqNotes = (16 until a.size - 4 step 5).map { SeqNoteUi(a[it], a[it + 1], a[it + 2], a[it + 3], a[it + 4]) }
         }
         if (next != seq) seq = next
     }
 
     fun seqPlayStop() = engine.seqCommand(0)
-    fun seqRecord() = engine.seqCommand(1)
+    /* Recording keeps each note's voice: the engine snapshots the current voice
+     * into a part. A snapshot is taken when recording starts (if the voice
+     * changed since the last one), straight away when you switch instrument,
+     * and shortly after you stop turning a knob, while recording. */
+    private var voiceDirty = true
+    private var captureJob: kotlinx.coroutines.Job? = null
+
+    private fun captureNow() {
+        captureJob?.cancel()
+        engine.capturePart()
+        voiceDirty = false
+    }
+
+    private fun voiceChanged(immediate: Boolean) {
+        voiceDirty = true
+        if (!seq.recording) return
+        captureJob?.cancel()
+        if (immediate) captureNow()
+        else captureJob = viewModelScope.launch { delay(250); captureNow() }
+    }
+
+    fun seqRecord() {
+        if (!seq.recording && voiceDirty) captureNow()
+        engine.seqCommand(1)
+    }
+
+    /** Quantize on/off, remembering the grid you last chose. */
+    private var lastGrid = 2
+    fun toggleQuantize() {
+        if (seq.quantize == 0) seqQuantize(lastGrid) else { lastGrid = seq.quantize; seqQuantize(0) }
+    }
+    fun seqSnap() = engine.seqCommand(7)
     fun seqPattern(i: Int) = engine.seqCommand(2, i)
     fun seqBars(bars: Int) = engine.seqCommand(3, listOf(1, 2, 4, 8).indexOf(bars).coerceAtLeast(0))
-    fun seqQuantize(i: Int) = engine.seqCommand(4, i)
+    fun seqQuantize(i: Int) {
+        if (i > 0) lastGrid = i
+        engine.seqCommand(4, i)
+    }
     fun seqUndo() = engine.seqCommand(5)
     fun seqClear() = engine.seqCommand(6)
 
     /** Tap in the editor: remove the note there, or add one a grid step long. */
     fun seqToggle(tick: Int, note: Int, length: Int) {
         val hit = seqNotes.any { it.note == note && tick >= it.start && tick < it.start + maxOf(it.length, 1) }
-        if (hit) engine.seqRemoveNote(tick, note) else engine.seqAddNote(tick, note, length, 100)
+        if (hit) engine.seqRemoveNote(tick, note)
+        else {
+            if (voiceDirty) captureNow()
+            engine.seqAddNote(tick, note, length, 100)
+        }
     }
 
     /** Held notes (for lane highlights) and the scrolling piano-roll history. */
@@ -331,6 +369,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
         heldNotes.clear()
         selected = index
         engine.selectInstrument(index)
+        voiceChanged(immediate = true)
     }
 
     fun value(instrument: Int, param: Int): Int =
@@ -339,6 +378,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
     fun setParam(instrument: Int, param: Int, v: Int) {
         paramValues["$instrument:$param"] = v
         engine.setParam(instrument, param, v)
+        if (instrument == selected) voiceChanged(immediate = false)
     }
 
     fun setFx(param: Int, v: Int) {
@@ -382,7 +422,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
             currentRomProgram = p
             if (andSelect) tones.indexOfFirst { (it.action as? ToneAction.Rom)?.program == p }.takeIf { it >= 0 }?.let { toneIndex = it }
             status = ""
-            if (andSelect) select(engine.romplerIndex)
+            if (andSelect) select(engine.romplerIndex) else voiceChanged(immediate = false)
             refreshSoon(engine.romplerIndex)
         } else {
             status = err

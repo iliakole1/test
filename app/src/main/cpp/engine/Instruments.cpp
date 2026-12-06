@@ -80,39 +80,45 @@ class CasioInstrument : public LogueInstrument<Pt20Engine> {
 
 }  // namespace
 
+int instrumentCount() { return 12; }
+
+/* One instance of instrument `index`, in catalogue order. Used for the live
+ * instruments and for the sequencer's parts (a snapshot of a voice). */
+std::unique_ptr<Instrument> makeInstrument(int index) {
+  switch (index) {
+    case 0: return std::make_unique<LogueInstrument<DxEngine>>(
+        "FM6", "FM", gen::kDxParams, names(&DxEngine::presetName, DxEngine::kNumPresets), &plainInit<DxEngine>);
+    case 1: return std::make_unique<LogueInstrument<CzEngine>>(
+        "PD8", "FM", gen::kCzParams, names(&CzEngine::presetName, CzEngine::kNumPresets), &plainInit<CzEngine>);
+    case 2: return std::make_unique<LogueInstrument<EPianoEngine>>(
+        "E-Piano", "Keys", gen::kEpianoParams,
+        std::vector<std::string>{"Rhodes", "Wurli", "Dyno", "Bark"}, &plainInit<EPianoEngine>);
+    case 3: return std::make_unique<LogueInstrument<PianoEngine>>(
+        "Piano", "Keys", gen::kPianoParams,
+        std::vector<std::string>{"Grand", "Bright", "Mellow", "Honky", "Toy"}, &plainInit<PianoEngine>);
+    case 4: return std::make_unique<LogueInstrument<OrganEngine>>(
+        "Organ", "Keys", gen::kOrganParams,
+        std::vector<std::string>{"Jazz", "Rock", "Vox", "Farfisa", "Pipe", "Theatre"}, &plainInit<OrganEngine>);
+    case 5: return std::make_unique<CasioInstrument>();
+    case 6: return std::make_unique<LogueInstrument<PolyEngine>>(
+        "Poly8", "Synth", gen::kPoly8Params, std::vector<std::string>{}, &plainInit<PolyEngine>);
+    case 7: return std::make_unique<LogueInstrument<WtEngine>>(
+        "Wave", "Synth", gen::kWtParams, std::vector<std::string>{}, &wtInit);
+    case 8: return std::make_unique<LogueInstrument<PluckEngine>>(
+        "Pluck", "Physical", gen::kPluckParams,
+        std::vector<std::string>{"Banjo", "Guitar", "Ukulele", "Mandolin", "Harp", "Koto"}, &pluckInit);
+    case 9: return std::make_unique<LogueInstrument<FluteEngine>>(
+        "Flute", "Physical", gen::kFluteParams,
+        std::vector<std::string>{"Flute", "Ocarina", "Pan flute", "Recorder", "Piccolo"}, &plainInit<FluteEngine>);
+    case 10: return std::make_unique<SamplerInstrument>(SamplerInstrument::Mode::kRompler);
+    case 11: return std::make_unique<SamplerInstrument>(SamplerInstrument::Mode::kSampler);
+    default: return nullptr;
+  }
+}
+
 std::vector<std::unique_ptr<Instrument>> makeInstruments() {
   std::vector<std::unique_ptr<Instrument>> v;
-  v.push_back(std::make_unique<LogueInstrument<DxEngine>>(
-      "FM6", "FM", gen::kDxParams, names(&DxEngine::presetName, DxEngine::kNumPresets),
-      &plainInit<DxEngine>));
-  v.push_back(std::make_unique<LogueInstrument<CzEngine>>(
-      "PD8", "FM", gen::kCzParams, names(&CzEngine::presetName, CzEngine::kNumPresets),
-      &plainInit<CzEngine>));
-  v.push_back(std::make_unique<LogueInstrument<EPianoEngine>>(
-      "E-Piano", "Keys", gen::kEpianoParams,
-      std::vector<std::string>{"Rhodes", "Wurli", "Dyno", "Bark"}, &plainInit<EPianoEngine>));
-  v.push_back(std::make_unique<LogueInstrument<PianoEngine>>(
-      "Piano", "Keys", gen::kPianoParams,
-      std::vector<std::string>{"Grand", "Bright", "Mellow", "Honky", "Toy"}, &plainInit<PianoEngine>));
-  v.push_back(std::make_unique<LogueInstrument<OrganEngine>>(
-      "Organ", "Keys", gen::kOrganParams,
-      std::vector<std::string>{"Jazz", "Rock", "Vox", "Farfisa", "Pipe", "Theatre"},
-      &plainInit<OrganEngine>));
-  v.push_back(std::make_unique<CasioInstrument>());
-  v.push_back(std::make_unique<LogueInstrument<PolyEngine>>("Poly8", "Synth", gen::kPoly8Params,
-                                                           std::vector<std::string>{},
-                                                           &plainInit<PolyEngine>));
-  v.push_back(std::make_unique<LogueInstrument<WtEngine>>("Wave", "Synth", gen::kWtParams,
-                                                         std::vector<std::string>{}, &wtInit));
-  v.push_back(std::make_unique<LogueInstrument<PluckEngine>>(
-      "Pluck", "Physical", gen::kPluckParams,
-      std::vector<std::string>{"Banjo", "Guitar", "Ukulele", "Mandolin", "Harp", "Koto"}, &pluckInit));
-  v.push_back(std::make_unique<LogueInstrument<FluteEngine>>(
-      "Flute", "Physical", gen::kFluteParams,
-      std::vector<std::string>{"Flute", "Ocarina", "Pan flute", "Recorder", "Piccolo"},
-      &plainInit<FluteEngine>));
-  v.push_back(std::make_unique<SamplerInstrument>(SamplerInstrument::Mode::kRompler));
-  v.push_back(std::make_unique<SamplerInstrument>(SamplerInstrument::Mode::kSampler));
+  for (int i = 0; i < instrumentCount(); ++i) v.push_back(makeInstrument(i));
   return v;
 }
 

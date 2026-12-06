@@ -85,6 +85,8 @@ class NativeEngine(assets: AssetManager) : AutoCloseable {
     fun seqAddNote(start: Int, note: Int, length: Int, velocity: Int) = nativeSeqAddNote(handle, start, note, length, velocity)
     fun seqRemoveNote(start: Int, note: Int) = nativeSeqRemoveNote(handle, start, note)
     fun seqState(): IntArray = nativeSeqState(handle)
+    /** Snapshot the current voice for notes recorded from now on. Returns its slot. */
+    fun capturePart(): Int = nativeCapturePart(handle)
 
     fun paramValue(instrument: Int, param: Int): Int = nativeParamValue(handle, instrument, param)
     fun fxParamValue(param: Int): Int = nativeFxParamValue(handle, param)
@@ -152,6 +154,7 @@ class NativeEngine(assets: AssetManager) : AutoCloseable {
     private external fun nativeSeqAddNote(h: Long, start: Int, note: Int, len: Int, vel: Int)
     private external fun nativeSeqRemoveNote(h: Long, start: Int, note: Int)
     private external fun nativeSeqState(h: Long): IntArray
+    private external fun nativeCapturePart(h: Long): Int
     private external fun nativeLoadRomplerProgram(h: Long, path: String): String?
     private external fun nativeLoadUserSample(h: Long, path: String, root: Int): String?
     private external fun nativeCollectGarbage(h: Long)

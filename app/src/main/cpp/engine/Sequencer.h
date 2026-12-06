@@ -30,6 +30,7 @@ struct SeqNote {
   uint8_t note = 60;
   uint8_t velocity = 100;
   uint8_t skipOnce = 0;  // recorded just ahead of the playhead: don't replay it this pass
+  uint8_t part = 255;    // which voice snapshot plays it (Synth's parts); 255 = the live instrument
 };
 
 /* What the UI shows, refreshed on the audio thread. */
@@ -40,6 +41,7 @@ struct SeqInfo {
   int filled[4] = {0, 0, 0, 0};
   int version = 0;
   int canUndo = 0;
+  uint32_t usedParts = 0;  // bit per part slot that any note (or undo step) still uses
 };
 
 class Sequencer {
@@ -50,24 +52,28 @@ class Sequencer {
   static constexpr int kUndoLevels = 8;
   static constexpr int kQuantizeTicks[] = {0, 48, 24, 32, 12};  // off, 1/8, 1/16, 1/8T, 1/32
   static constexpr int kBarChoices[] = {1, 2, 4, 8};
+  static constexpr int kParts = 24;
+  static constexpr uint8_t kLivePart = 255;
 
-  enum Command { kPlayStop = 0, kRecord, kPattern, kBars, kQuantize, kUndo, kClear };
+  enum Command { kPlayStop = 0, kRecord, kPattern, kBars, kQuantize, kUndo, kClear, kSnap };
 
   Sequencer();
 
   // ---- audio thread -------------------------------------------------------
   void command(int cmd, int value);
-  void addNote(int start, int note, int length, int velocity);
+  void addNote(int start, int note, int length, int velocity, int part = kLivePart);
+  /* The voice snapshot that notes recorded from now on belong to. */
+  void setRecordPart(int part) { recordPart_ = static_cast<uint8_t>(part); }
   void removeNote(int start, int note);
 
   /* Called by the transport on each tick. `barLine` = this tick starts a bar. */
-  void tick(int64_t tick, bool barLine, int beatsPerBar, Instrument &out);
+  void tick(int64_t tick, bool barLine, int beatsPerBar, Instrument &live, Instrument *const *parts);
   /* Transport (re)starting from zero. */
   void transportStarted(int64_t tick);
   /* A key played live, at the current tick. */
   void liveNoteOn(uint8_t note, uint8_t velocity);
   void liveNoteOff(uint8_t note);
-  void stopAll(Instrument &out);
+  void stopAll(Instrument &live, Instrument *const *parts);
 
   void setTransportRunning(bool running) { transportRunning_ = running; }
   bool wantsTransport() const { return playing_ || pendingStart_ != -1; }
@@ -99,7 +105,7 @@ class Sequencer {
   std::array<int, kUndoLevels> undoPattern_{};
   int undoCount_ = 0, undoHead_ = 0;
 
-  int current_ = 0, queued_ = -1, quantize_ = 2;
+  int current_ = 0, queued_ = -1, quantize_ = 0;  // quantize is optional: off until asked for
   int beatsPerBar_ = 4;
   bool playing_ = false, recording_ = false, countIn_ = false;
   int64_t pendingStart_ = -1;  // -1: none, -2: next bar line
@@ -110,7 +116,13 @@ class Sequencer {
 
   std::array<int16_t, 128> open_{};    // recording: index of the note being held, -1 = none
   std::array<int, 128> openRaw_{};     // where (unquantized) that note went down
-  std::array<int32_t, 128> sounding_{}; // playback: ticks left before note-off, 0 = silent
+  // playback: ticks left before note-off, per part (last row = live), 0 = silent
+  std::array<std::array<int32_t, 128>, kParts + 1> sounding_{};
+  uint8_t recordPart_ = kLivePart;
+  Instrument *resolve(uint8_t part, Instrument &live, Instrument *const *parts) const {
+    return part < kParts && parts && parts[part] ? parts[part] : &live;
+  }
+  static int row(uint8_t part) { return part < kParts ? part : kParts; }
 
   int version_ = 0;
   bool dirty_ = true;

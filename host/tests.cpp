@@ -469,7 +469,7 @@ static void testSequencer() {
   auto run = [&](int ticks) {
     for (int i = 0; i < ticks; ++i, ++t) {
       probe.now = t;
-      seq.tick(t, t % bar == 0, 4, probe);
+      seq.tick(t, t % bar == 0, 4, probe, nullptr);
     }
   };
   // Record with a one-bar count-in (no drums running), 1 bar long, 1/16 quantize.
@@ -543,7 +543,7 @@ static void testSequencer() {
   seq.snapshot(notes, info);
   CHECK(info.pattern == 1 && notes.empty() && info.filled[0] == 1, "pattern switch");
   seq.command(Sequencer::kPlayStop, 0);
-  seq.stopAll(probe);
+  seq.stopAll(probe, nullptr);
   CHECK(!seq.wantsTransport(), "did not stop");
 }
 
@@ -574,6 +574,77 @@ static void testSeqRecordFromStopped(Synth &synth) {
   synth.seqCommand(Sequencer::kClear, 0);
   synth.seqCommand(Sequencer::kPattern, 0);
   renderSeconds(synth, 0.5f);
+}
+
+/* Notes keep the voice they were recorded with: record with FM6, switch to
+ * the organ and record more, then switch to a silent voice (the empty
+ * Sampler). Playback must still sound, from both parts. */
+static void testPartsKeepVoices(Synth &synth) {
+  std::printf("parts keep their voice\n");
+  std::vector<SeqNote> notes;
+  SeqInfo info;
+  for (int i = 0; i < synth.fxParamCount(); ++i)
+    if (std::string(synth.fxParam(i).id) == "MIX") synth.setFxParam(i, 0);
+  synth.seqCommand(Sequencer::kPattern, 2);
+  synth.seqCommand(Sequencer::kBars, 0);
+  synth.selectInstrument(0);  // FM6
+  renderFrames(synth, 2400);
+  const int partA = synth.capturePart();
+  synth.seqCommand(Sequencer::kRecord, 0);
+  renderFrames(synth, 48000 * 2 + 9600);  // count-in, then into the loop
+  synth.noteOn(60, 110);
+  renderFrames(synth, 4800);
+  synth.noteOff(60);
+  renderFrames(synth, 2400);
+  synth.selectInstrument(4);  // Organ
+  renderFrames(synth, 2400);
+  const int partB = synth.capturePart();
+  renderFrames(synth, 2400);
+  synth.noteOn(67, 110);
+  renderFrames(synth, 4800);
+  synth.noteOff(67);
+  synth.seqCommand(Sequencer::kRecord, 0);
+  renderFrames(synth, 2400);
+  synth.seqSnapshot(notes, info);
+  CHECK(notes.size() == 2, "notes %zu", notes.size());
+  if (notes.size() == 2) {
+    CHECK(partA != partB, "same part for two voices");
+    CHECK(notes[0].part == partA && notes[1].part == partB, "parts %d %d (want %d %d)", notes[0].part, notes[1].part, partA, partB);
+  }
+  CHECK(info.usedParts == ((1u << partA) | (1u << partB)), "used mask %x", info.usedParts);
+  synth.selectInstrument(synth.samplerIndex());  // nothing loaded: silent live voice
+  float peak = 0.f;
+  for (int k = 0; k < 6; ++k) peak = std::max(peak, stats(renderSeconds(synth, 0.4f)).peak);
+  std::printf("  playback peak with a silent live voice: %.3f\n", peak);
+  CHECK(peak > 0.02f, "parts did not play (peak %.4f)", peak);
+  // A third capture must not steal a slot that notes still use.
+  const int partC = synth.capturePart();
+  CHECK(partC != partA && partC != partB, "capture reused a slot in use (%d)", partC);
+  synth.collectGarbage();
+  synth.seqCommand(Sequencer::kPlayStop, 0);
+  synth.seqCommand(Sequencer::kClear, 0);
+  synth.seqCommand(Sequencer::kPattern, 0);
+  for (int i = 0; i < synth.fxParamCount(); ++i) synth.setFxParam(i, synth.fxParam(i).init);
+  renderSeconds(synth, 0.5f);
+}
+
+static void testSnap() {
+  std::printf("snap\n");
+  Sequencer seq;
+  seq.command(Sequencer::kBars, 0);
+  seq.command(Sequencer::kQuantize, 0);  // quantize off: snap uses 1/16
+  seq.addNote(25, 60, 20, 100);
+  seq.addNote(70, 62, 30, 100);
+  seq.command(Sequencer::kSnap, 0);
+  seq.publish();
+  std::vector<SeqNote> notes;
+  SeqInfo info;
+  seq.snapshot(notes, info);
+  CHECK(notes.size() == 2 && notes[0].start == 24 && notes[1].start == 72, "snap %d %d", notes.size() ? notes[0].start : -1, notes.size() > 1 ? notes[1].start : -1);
+  seq.command(Sequencer::kUndo, 0);
+  seq.publish();
+  seq.snapshot(notes, info);
+  CHECK(notes.size() == 2 && notes[0].start == 25, "snap undo %d", notes.size() ? notes[0].start : -1);
 }
 
 /* Rhythm running: a sequencer started mid-bar waits for the bar line. */
@@ -609,6 +680,7 @@ int main() {
   testChords();
   testEffects();
   testSequencer();
+  testSnap();
   testInstruments(synth);
   testPresetsAllSound(synth);
   testSamplerTuning(synth);
@@ -619,6 +691,7 @@ int main() {
   testOggPacks(synth);
   testTransportSync(synth);
   testSeqRecordFromStopped(synth);
+  testPartsKeepVoices(synth);
   std::printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
   return g_fail ? 1 : 0;
 }

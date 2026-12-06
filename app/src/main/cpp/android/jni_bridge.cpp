@@ -173,7 +173,8 @@ FK_JNI(void, nativeSeqAddNote)(JNIEnv *, jobject, jlong h, jint start, jint note
 }
 FK_JNI(void, nativeSeqRemoveNote)(JNIEnv *, jobject, jlong h, jint start, jint note) { N(h)->synth->seqRemoveNote(start, note); }
 /* [playing, recording, pending, countIn, pattern, bars, quantize, beatsPerBar, position,
- *  patternTicks, filled0..3, version, canUndo] then [start, length, note, velocity] per note. */
+ *  patternTicks, filled0..3, version, canUndo] then [start, length, note, velocity, part] per note. */
+FK_JNI(jint, nativeCapturePart)(JNIEnv *, jobject, jlong h) { return N(h)->synth->capturePart(); }
 FK_JNI(jintArray, nativeSeqState)(JNIEnv *env, jobject, jlong h) {
   std::vector<fk::SeqNote> notes;
   fk::SeqInfo i;
@@ -185,6 +186,7 @@ FK_JNI(jintArray, nativeSeqState)(JNIEnv *env, jobject, jlong h) {
     v.push_back(n.length);
     v.push_back(n.note);
     v.push_back(n.velocity);
+    v.push_back(n.part);
   }
   jintArray arr = env->NewIntArray(static_cast<jsize>(v.size()));
   env->SetIntArrayRegion(arr, 0, static_cast<jsize>(v.size()), v.data());

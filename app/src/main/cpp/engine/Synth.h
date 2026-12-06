@@ -10,7 +10,9 @@
  */
 
 #include <memory>
+#include <array>
 #include <mutex>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -62,6 +64,12 @@ class Synth {
   void seqCommand(int command, int value);
   void seqAddNote(int start, int note, int length, int velocity);
   void seqRemoveNote(int start, int note);
+
+  /* Snapshot the selected voice (instrument + every parameter + sample
+   * program) into a part; notes recorded from now on play with it, so they
+   * keep their sound when you change voice. Call when recording starts and
+   * whenever the voice changes. Returns the part slot. Control thread. */
+  int capturePart();
   int seqSnapshot(std::vector<SeqNote> &notes, SeqInfo &info) { return seq_->snapshot(notes, info); }
 
   /* Blocking file work: call from a background thread. */
@@ -76,7 +84,7 @@ class Synth {
   int activeVoices() const { return activeVoices_.load(std::memory_order_relaxed); }
 
  private:
-  enum class Ev : uint8_t { kNoteOn, kNoteOff, kAllOff, kSelect, kParam, kFxParam, kExpr, kBend, kGain, kSwap, kRhythmParam, kRhythmCmd, kSeqCmd, kSeqAdd, kSeqRemove };
+  enum class Ev : uint8_t { kNoteOn, kNoteOff, kAllOff, kSelect, kParam, kFxParam, kExpr, kBend, kGain, kSwap, kRhythmParam, kRhythmCmd, kSeqCmd, kSeqAdd, kSeqRemove, kPartInstall };
   struct Event {
     Ev type = Ev::kAllOff;
     uint8_t a = 0, b = 0;
@@ -84,6 +92,8 @@ class Synth {
     int32_t value = 0;
     float f = 0.f;
     const SamplerProgram *program = nullptr;
+    Instrument *inst = nullptr;
+    int part = 255;
   };
 
   void post(const Event &e);
@@ -103,13 +113,31 @@ class Synth {
   SpscQueue<Event, 1024> events_;
   SpscQueue<const SamplerProgram *, 64> retired_;
 
+  // Parts (voice snapshots for the sequencer). Owned on the control side; the
+  // audio thread only holds raw pointers and hands replaced ones back.
+  struct PartOwner {
+    std::unique_ptr<Instrument> inst;
+    std::shared_ptr<const SamplerProgram> program;
+  };
+  std::mutex ctlMutex_;
+  std::array<PartOwner, Sequencer::kParts> partOwner_;
+  std::vector<PartOwner> retiringParts_;
+  std::array<uint32_t, Sequencer::kParts> partAge_{};
+  uint32_t partClock_ = 0;
+  int currentPartCtl_ = -1;
+  SpscQueue<Instrument *, 64> retiredParts_;
+  // Sample programs are shared by the live instrument and any parts using them.
+  std::unordered_map<const SamplerProgram *, std::shared_ptr<const SamplerProgram>> programRefs_;
+  std::array<std::shared_ptr<const SamplerProgram>, 16> liveProgram_;
+  std::array<Instrument *, Sequencer::kParts> parts_{};  // audio thread
+
   // audio-thread state
   int active_ = 0;
   int fading_ = -1;
   uint32_t fadeFrames_ = 0;
   float gain_ = 0.8f;
   float expression_ = 0.f, bend_ = 0.f;
-  std::vector<float> mono_, monoFade_, stereo_;
+  std::vector<float> mono_, monoFade_, partBuf_, stereo_;
 
   // Transport: one clock at Sequencer::kPpq ticks per beat for rhythm and sequencer.
   bool running_ = false;

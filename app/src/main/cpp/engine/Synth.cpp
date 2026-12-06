@@ -99,17 +99,14 @@ Synth::Synth(std::unique_ptr<FileSource> files)
   }
   mono_.assign(kMaxBlock, 0.f);
   monoFade_.assign(kMaxBlock, 0.f);
+  partBuf_.assign(kMaxBlock, 0.f);
   stereo_.assign(kMaxBlock * 2, 0.f);
 }
 
 Synth::~Synth() {
-  // Audio must already be stopped. Free whatever programs are still loaded.
+  // Audio must already be stopped: everything left is owned here and freed by
+  // the members' destructors (parts, program references).
   collectGarbage();
-  for (int idx : {romplerIndex_, samplerIndex_}) {
-    if (idx < 0) continue;
-    auto *s = static_cast<SamplerInstrument *>(instruments_[idx].get());
-    delete s->swapProgram(nullptr);
-  }
 }
 
 int Synth::fxParamCount() const { return MasterFx::kCount; }
@@ -219,7 +216,42 @@ void Synth::seqAddNote(int start, int note, int length, int velocity) {
   e.a = static_cast<uint8_t>(note);
   e.b = static_cast<uint8_t>(velocity);
   e.instrument = static_cast<int16_t>(length);
+  e.part = currentPartCtl_ >= 0 ? currentPartCtl_ : Sequencer::kLivePart;
   post(e);
+}
+
+int Synth::capturePart() {
+  std::lock_guard<std::mutex> lock(ctlMutex_);
+  const int src = selected_.load();
+  // Pick a slot no note still uses; among those, the one captured longest ago.
+  std::vector<SeqNote> scratch;
+  SeqInfo info;
+  seq_->snapshot(scratch, info);
+  int slot = -1;
+  for (int s = 0; s < Sequencer::kParts; ++s) {
+    if (s == currentPartCtl_ || (info.usedParts & (1u << s))) continue;
+    if (slot < 0 || partAge_[s] < partAge_[slot]) slot = s;
+  }
+  if (slot < 0) {  // all 24 in use: recycle the oldest that is not current
+    for (int s = 0; s < Sequencer::kParts; ++s)
+      if (s != currentPartCtl_ && (slot < 0 || partAge_[s] < partAge_[slot])) slot = s;
+  }
+  PartOwner next;
+  next.inst = makeInstrument(src);
+  if (!next.inst) return currentPartCtl_;
+  if (src == romplerIndex_ || src == samplerIndex_) next.program = liveProgram_[src];
+  Event e;
+  e.type = Ev::kPartInstall;
+  e.instrument = static_cast<int16_t>(slot);
+  e.value = src;
+  e.inst = next.inst.get();
+  e.program = next.program.get();
+  if (partOwner_[slot].inst) retiringParts_.push_back(std::move(partOwner_[slot]));
+  partOwner_[slot] = std::move(next);
+  partAge_[slot] = ++partClock_;
+  currentPartCtl_ = slot;
+  post(e);
+  return slot;
 }
 
 void Synth::seqRemoveNote(int start, int note) {
@@ -232,10 +264,16 @@ void Synth::seqRemoveNote(int start, int note) {
 
 bool Synth::postProgram(int instrument, std::unique_ptr<SamplerProgram> p) {
   if (instrument < 0 || !p) return false;
+  std::shared_ptr<const SamplerProgram> shared(std::move(p));
+  {
+    std::lock_guard<std::mutex> lock(ctlMutex_);
+    programRefs_[shared.get()] = shared;
+    liveProgram_[instrument] = shared;
+  }
   Event e;
   e.type = Ev::kSwap;
   e.instrument = static_cast<int16_t>(instrument);
-  e.program = p.release();
+  e.program = shared.get();
   post(e);
   return true;
 }
@@ -258,8 +296,16 @@ bool Synth::loadUserSample(const std::string &wavPath, uint8_t rootKey, std::str
 }
 
 void Synth::collectGarbage() {
+  std::lock_guard<std::mutex> lock(ctlMutex_);
+  // A program the live instrument let go of survives as long as a part uses it.
   const SamplerProgram *p;
-  while (retired_.pop(p)) delete p;
+  while (retired_.pop(p)) programRefs_.erase(p);
+  Instrument *old;
+  while (retiredParts_.pop(old)) {
+    retiringParts_.erase(std::remove_if(retiringParts_.begin(), retiringParts_.end(),
+                                        [old](const PartOwner &o) { return o.inst.get() == old; }),
+                         retiringParts_.end());
+  }
 }
 
 // ---- audio thread ----------------------------------------------------------
@@ -292,7 +338,7 @@ void Synth::handle(const Event &e) {
       break;
     case Ev::kSelect:
       if (e.instrument == active_) break;
-      seq_->stopAll(cur);
+      seq_->stopAll(cur, parts_.data());
       cur.allNotesOff();
       fading_ = active_;  // keeps rendering until its tails are done
       fadeFrames_ = 0;
@@ -319,9 +365,24 @@ void Synth::handle(const Event &e) {
     case Ev::kSeqCmd:
       seq_->setTransportRunning(running_);
       seq_->command(e.a, e.value);
-      if (!seq_->wantsTransport()) seq_->stopAll(cur);
+      if (!seq_->wantsTransport()) seq_->stopAll(cur, parts_.data());
       break;
-    case Ev::kSeqAdd: seq_->addNote(e.value, e.a, e.instrument, e.b); break;
+    case Ev::kSeqAdd: seq_->addNote(e.value, e.a, e.instrument, e.b, e.part); break;
+    case Ev::kPartInstall: {
+      // Copy the live voice into the fresh instance: setParam allocates nothing.
+      Instrument &src = *instruments_[e.value];
+      if (e.value == romplerIndex_ || e.value == samplerIndex_)
+        static_cast<SamplerInstrument *>(e.inst)->swapProgram(e.program);
+      for (int p = 0; p < src.paramCount(); ++p) e.inst->setParam(p, src.paramValue(p));
+      Instrument *old = parts_[e.instrument];
+      parts_[e.instrument] = e.inst;
+      if (old) {
+        old->allNotesOff();
+        retiredParts_.push(old);
+      }
+      seq_->setRecordPart(e.instrument);
+      break;
+    }
     case Ev::kSeqRemove: seq_->removeNote(e.value, e.a); break;
     case Ev::kSwap: {
       auto *s = static_cast<SamplerInstrument *>(instruments_[e.instrument].get());
@@ -347,7 +408,7 @@ void Synth::onTick() {
     const int tps = Sequencer::kPpq / std::max(1, rhythm_->stepsPerBeat());
     if (tick_ % tps == 0) rhythm_->tick(static_cast<int>((tick_ % barTicks) / tps));
   }
-  seq_->tick(tick_, barLine, bpb, *instruments_[active_]);
+  seq_->tick(tick_, barLine, bpb, *instruments_[active_], parts_.data());
   if ((seq_->countingIn() || seq_->recording()) && !rhythm_->playing() && tick_ % Sequencer::kPpq == 0) {
     rhythm_->click(barLine);
   }
@@ -365,6 +426,12 @@ void Synth::renderSegment(float *out, uint32_t n) {
       f.allNotesOff();
       fading_ = -1;
     }
+  }
+  // Parts: the sequencer's voice snapshots, only while they sound.
+  for (Instrument *part : parts_) {
+    if (!part || part->activeVoices() == 0) continue;
+    part->process(partBuf_.data(), n);
+    for (uint32_t i = 0; i < n; ++i) mono_[i] += partBuf_[i];
   }
   rhythm_->process(mono_.data(), n);
   for (uint32_t i = 0; i < n; ++i) {

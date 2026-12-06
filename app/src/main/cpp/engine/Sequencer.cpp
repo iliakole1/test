@@ -8,7 +8,7 @@ namespace fk {
 
 Sequencer::Sequencer() {
   open_.fill(-1);
-  sounding_.fill(0);
+  for (auto &r : sounding_) r.fill(0);
   snapNotes_.reserve(kMaxNotes);
 }
 
@@ -87,12 +87,26 @@ void Sequencer::command(int cmd, int value) {
       pushUndo();
       patterns_[current_].count = 0;
       break;
+    case kSnap: {
+      // Quantize what is already there, to the chosen grid (1/16 when quantize is off).
+      closeOpenNotes();
+      pushUndo();
+      Pattern &p = patterns_[current_];
+      const int q = kQuantizeTicks[quantize_] > 0 ? kQuantizeTicks[quantize_] : kQuantizeTicks[2];
+      const int len = std::max(1, patternTicks(p));
+      for (int i = 0; i < p.count; ++i) {
+        SeqNote &n = p.notes[i];
+        n.start = static_cast<uint16_t>((((n.start + q / 2) / q) * q) % len);
+        if (n.length > q / 2) n.length = static_cast<uint16_t>(std::max(q, ((n.length + q / 2) / q) * q));
+      }
+      break;
+    }
     default: break;
   }
   touch();
 }
 
-void Sequencer::addNote(int start, int note, int length, int velocity) {
+void Sequencer::addNote(int start, int note, int length, int velocity, int part) {
   Pattern &p = patterns_[current_];
   if (p.count >= kMaxNotes || note < 0 || note > 127) return;
   closeOpenNotes();
@@ -102,6 +116,7 @@ void Sequencer::addNote(int start, int note, int length, int velocity) {
   n.length = static_cast<uint16_t>(std::max(1, length));
   n.note = static_cast<uint8_t>(note);
   n.velocity = static_cast<uint8_t>(std::clamp(velocity, 1, 127));
+  n.part = static_cast<uint8_t>(part);
   p.notes[p.count++] = n;
   touch();
 }
@@ -140,6 +155,7 @@ void Sequencer::liveNoteOn(uint8_t note, uint8_t velocity) {
   n.note = note;
   n.velocity = velocity;
   n.skipOnce = skip ? 1 : 0;
+  n.part = recordPart_;
   if (open_[note] >= 0) liveNoteOff(note);
   open_[note] = static_cast<int16_t>(p.count);
   openRaw_[note] = pos_;
@@ -166,16 +182,18 @@ void Sequencer::closeOpenNotes() {
     if (open_[n] >= 0) liveNoteOff(static_cast<uint8_t>(n));
 }
 
-void Sequencer::stopAll(Instrument &out) {
-  for (int n = 0; n < 128; ++n) {
-    if (sounding_[n] > 0) {
-      out.noteOff(static_cast<uint8_t>(n));
-      sounding_[n] = 0;
+void Sequencer::stopAll(Instrument &live, Instrument *const *parts) {
+  for (int r = 0; r <= kParts; ++r) {
+    for (int n = 0; n < 128; ++n) {
+      if (sounding_[r][n] > 0) {
+        resolve(r < kParts ? static_cast<uint8_t>(r) : kLivePart, live, parts)->noteOff(static_cast<uint8_t>(n));
+        sounding_[r][n] = 0;
+      }
     }
   }
 }
 
-void Sequencer::tick(int64_t tick, bool barLine, int beatsPerBar, Instrument &out) {
+void Sequencer::tick(int64_t tick, bool barLine, int beatsPerBar, Instrument &live, Instrument *const *parts) {
   now_ = tick;
   beatsPerBar_ = std::max(1, beatsPerBar);
 
@@ -190,8 +208,11 @@ void Sequencer::tick(int64_t tick, bool barLine, int beatsPerBar, Instrument &ou
   }
 
   // Note-offs first, so a repeated note retriggers cleanly.
-  for (int n = 0; n < 128; ++n) {
-    if (sounding_[n] > 0 && --sounding_[n] == 0) out.noteOff(static_cast<uint8_t>(n));
+  for (int r = 0; r <= kParts; ++r) {
+    for (int n = 0; n < 128; ++n) {
+      if (sounding_[r][n] > 0 && --sounding_[r][n] == 0)
+        resolve(r < kParts ? static_cast<uint8_t>(r) : kLivePart, live, parts)->noteOff(static_cast<uint8_t>(n));
+    }
   }
   if (!playing_) return;
 
@@ -217,9 +238,11 @@ void Sequencer::tick(int64_t tick, bool barLine, int beatsPerBar, Instrument &ou
       continue;
     }
     if (open_[s.note] == i) continue;  // the one being recorded right now
-    if (sounding_[s.note] > 0) out.noteOff(s.note);
-    out.noteOn(s.note, s.velocity);
-    sounding_[s.note] = std::max<int>(1, s.length ? s.length : kQuantizeTicks[2]);
+    Instrument *out = resolve(s.part, live, parts);
+    int32_t &left = sounding_[row(s.part)][s.note];
+    if (left > 0) out->noteOff(s.note);
+    out->noteOn(s.note, s.velocity);
+    left = std::max<int>(1, s.length ? s.length : kQuantizeTicks[2]);
   }
 }
 
@@ -242,6 +265,14 @@ void Sequencer::publish() {
   for (int k = 0; k < kPatterns; ++k) i.filled[k] = patterns_[k].count > 0;
   i.version = version_;
   i.canUndo = undoCount_ > 0;
+  uint32_t used = 0;
+  auto mark = [&used](const Pattern &q) {
+    for (int k = 0; k < q.count; ++k)
+      if (q.notes[k].part < kParts) used |= 1u << q.notes[k].part;
+  };
+  for (const auto &q : patterns_) mark(q);
+  for (int k = 0; k < undoCount_; ++k) mark(undo_[(undoHead_ + kUndoLevels - 1 - k) % kUndoLevels]);
+  i.usedParts = used;
   dirty_ = false;
 }
 

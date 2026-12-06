@@ -247,8 +247,8 @@ private fun CompactController(vm: SynthViewModel, modifier: Modifier) {
 private fun ControllerButtons(vm: SynthViewModel, modifier: Modifier) {
     val s = vm.seq
     val l = vm.layout
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-        val bm = Modifier.fillMaxWidth().height(32.dp)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
+        val bm = Modifier.fillMaxWidth().height(30.dp)
         RubberButton(
             vm::seqRecord, bm, color = if (s.recording) RecRed else Hw.Small,
             shadow = if (s.recording) Color(0xFF8A2226) else Hw.SmallShadow, depth = 3.dp, corner = 6.dp,
@@ -265,7 +265,14 @@ private fun ControllerButtons(vm: SynthViewModel, modifier: Modifier) {
             { vm.screen = Screen.Seq }, bm, color = if (vm.screen == Screen.Seq) Hw.RubberSel else Hw.Small,
             shadow = Hw.SmallShadow, depth = 3.dp, corner = 6.dp,
         ) { ButtonLabel("Seq ${"ABCD"[s.pattern]}", 10.sp) }
-        Spacer(Modifier.height(4.dp))
+        // Quantize is optional: off by default, one tap to snap what you play.
+        RubberButton(vm::toggleQuantize, bm, color = Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 6.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Led(s.quantize != 0, Palette.Orange, 7.dp)
+                ButtonLabel(if (s.quantize == 0) "Q off" else listOf("", "Q 1/8", "Q 1/16", "Q 1/8T", "Q 1/32")[s.quantize], 9.sp)
+            }
+        }
+        Spacer(Modifier.height(2.dp))
         RubberButton({ vm.layout = l.octave(1) }, bm, color = Hw.Small, shadow = Hw.SmallShadow, depth = 3.dp, corner = 6.dp) { ButtonLabel("Oct +", 10.sp) }
         Box(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF0B0C0E)), contentAlignment = Alignment.Center) {
             Text(noteName(l.lowestNote(1000f)), fontFamily = Hw.Dot, fontSize = 13.sp, color = Color(0xFFFF9A4D))
