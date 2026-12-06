@@ -16,7 +16,7 @@ OUT = ROOT / "app/src/main/cpp/engine/logue_params.gen.h"
 
 UNITS = ["osc/poly8", "osc/epiano", "osc/organ", "osc/piano", "osc/flute",
          "osc/pluck", "osc/wt", "osc/cz", "osc/dx", "osc/casio",
-         "modfx/ensemble", "revfx/shimmer"]
+         "modfx/ensemble"]
 
 # Friendlier labels for the 4-character hardware names. Unknown names fall back
 # to the hardware name, so a new parameter never breaks the build.

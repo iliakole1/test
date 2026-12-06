@@ -17,8 +17,13 @@ Every sound engine is C++ running on a low-latency Oboe stream:
 | Rompler | Multisampled SFZ programs: four bundled packs, plus any SFZ folder you import | new |
 | Sampler | One WAV of your own across the keyboard, with start point and loop region | new |
 
-Master effects: the `ensemble` chorus into the `shimmer` reverb, also from
-`nts1-mkii-lab`.
+Master effects: the `ensemble` chorus from `nts1-mkii-lab`, then a plain stereo
+delay (free or synced to the rhythm tempo, ping-pong) and a Freeverb-style
+reverb (`engine/Effects.h`). Every voice sets its own envelope and reverb when
+you pick it (`VoiceDefaults.kt`, or the `// foldkeys:` line in an SFZ).
+
+Mellotron and vintage-keys voices come from MusicToys' Inductor
+(`scripts/import_musictoys_voices.py`), as Ogg Vorbis, decoded by stb_vorbis.
 
 ## Why the nts1 code drops straight in
 

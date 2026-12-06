@@ -83,6 +83,8 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
     enum class Screen { Play, Sounds, Edit }
     var screen by mutableStateOf(Screen.Play)
     var haptics by mutableStateOf(true)
+    /** Keys locked = they play. Unlocked = drag/pinch arranges them. */
+    var keysLocked by mutableStateOf(true)
 
     val tones: List<Tone> by derivedStateOf { buildTones(instruments, romPrograms, userSampleName) }
     var toneIndex by mutableStateOf(0)
@@ -103,6 +105,48 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
             ToneAction.ImportSfz, ToneAction.LoadWav -> return
         }
         toneIndex = i
+        applyVoice(t)
+    }
+
+    /** A voice brings its own envelope and room (see VoiceDefaults.kt). */
+    private fun applyVoice(t: Tone) {
+        val (instIdx, d) = when (val a = t.action) {
+            is ToneAction.Preset -> {
+                val inst = instruments[a.instrument]
+                a.instrument to voiceDefaults(inst.name, prettyPreset(inst.presets[a.preset]))
+            }
+            is ToneAction.Plain -> a.instrument to voiceDefaults(instruments[a.instrument].name)
+            is ToneAction.UserSample -> a.instrument to voiceDefaults("Sampler")
+            is ToneAction.Rom -> {
+                // The SFZ carries the envelope (the engine applies it); the room comes from its header.
+                setRoom(a.program.reverb ?: 220, a.program.reverbTime ?: 520)
+                return
+            }
+            else -> return
+        }
+        val inst = instruments[instIdx]
+        for (p in inst.params) {
+            val v = when (p.id) {
+                "ATK" -> envValue(p, d.attackMs, 2000f)
+                "REL" -> envValue(p, d.releaseMs, 3000f)
+                "DEC" -> d.decayMs?.coerceIn(p.min, p.max)
+                "SUS" -> d.sustain?.coerceIn(p.min, p.max)
+                else -> null
+            } ?: continue
+            setParam(instIdx, p.index, v)
+        }
+        setRoom(d.reverb, d.reverbTime)
+    }
+
+    /* Absolute envelopes take milliseconds. The preset engines' knobs add
+     * k*k*max ms on top of the preset, so invert that. */
+    private fun envValue(p: com.iliakole.foldkeys.audio.ParamSpec, ms: Int, addMax: Float): Int =
+        if (p.type == "msec") ms.coerceIn(p.min, p.max)
+        else (kotlin.math.sqrt(ms / addMax) * p.max).toInt().coerceIn(p.min, p.max)
+
+    private fun setRoom(mix: Int, time: Int) {
+        fxParams.lastOrNull { it.id == "MIX" }?.let { setFx(it.index, mix.coerceIn(it.min, it.max)) }
+        fxParams.lastOrNull { it.id == "TIME" }?.let { setFx(it.index, time.coerceIn(it.min, it.max)) }
     }
 
     fun stepTone(delta: Int) {

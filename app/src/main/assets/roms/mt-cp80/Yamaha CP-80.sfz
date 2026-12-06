@@ -1,0 +1,23 @@
+// Yamaha CP-80: from MusicToys Inductor, imported by scripts/import_musictoys_voices.py
+// foldkeys: category=Vintage_keys reverb=160 revtime=420
+<control> default_path=samples/
+<global> loop_mode=no_loop ampeg_attack=0.002 ampeg_release=0.35
+<region> sample=27.ogg lokey=0 hikey=31 pitch_keycenter=27
+<region> sample=35.ogg lokey=32 hikey=38 pitch_keycenter=35
+<region> sample=42.ogg lokey=39 hikey=44 pitch_keycenter=42
+<region> sample=46.ogg lokey=45 hikey=48 pitch_keycenter=46
+<region> sample=50.ogg lokey=49 hikey=51 pitch_keycenter=50
+<region> sample=53.ogg lokey=52 hikey=55 pitch_keycenter=53
+<region> sample=57.ogg lokey=56 hikey=58 pitch_keycenter=57
+<region> sample=60.ogg lokey=59 hikey=61 pitch_keycenter=60
+<region> sample=63.ogg lokey=62 hikey=65 pitch_keycenter=63
+<region> sample=68.ogg lokey=66 hikey=70 pitch_keycenter=68
+<region> sample=72.ogg lokey=71 hikey=74 pitch_keycenter=72
+<region> sample=76.ogg lokey=75 hikey=78 pitch_keycenter=76
+<region> sample=80.ogg lokey=79 hikey=82 pitch_keycenter=80
+<region> sample=85.ogg lokey=83 hikey=86 pitch_keycenter=85
+<region> sample=88.ogg lokey=87 hikey=89 pitch_keycenter=88
+<region> sample=91.ogg lokey=90 hikey=93 pitch_keycenter=91
+<region> sample=95.ogg lokey=94 hikey=98 pitch_keycenter=95
+<region> sample=102.ogg lokey=99 hikey=104 pitch_keycenter=102
+<region> sample=107.ogg lokey=105 hikey=127 pitch_keycenter=107

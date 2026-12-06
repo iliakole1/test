@@ -1,0 +1,15 @@
+// Fender Rhodes: from MusicToys Inductor, imported by scripts/import_musictoys_voices.py
+// foldkeys: category=Vintage_keys reverb=180 revtime=440
+<control> default_path=samples/
+<global> loop_mode=no_loop ampeg_attack=0.002 ampeg_release=0.4
+<region> sample=29.ogg lokey=0 hikey=32 pitch_keycenter=29
+<region> sample=35.ogg lokey=33 hikey=37 pitch_keycenter=35
+<region> sample=40.ogg lokey=38 hikey=42 pitch_keycenter=40
+<region> sample=45.ogg lokey=43 hikey=47 pitch_keycenter=45
+<region> sample=50.ogg lokey=48 hikey=52 pitch_keycenter=50
+<region> sample=55.ogg lokey=53 hikey=57 pitch_keycenter=55
+<region> sample=59.ogg lokey=58 hikey=60 pitch_keycenter=59
+<region> sample=62.ogg lokey=61 hikey=63 pitch_keycenter=62
+<region> sample=65.ogg lokey=64 hikey=68 pitch_keycenter=65
+<region> sample=71.ogg lokey=69 hikey=73 pitch_keycenter=71
+<region> sample=76.ogg lokey=74 hikey=127 pitch_keycenter=76

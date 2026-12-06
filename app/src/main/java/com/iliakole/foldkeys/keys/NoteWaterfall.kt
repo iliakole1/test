@@ -38,7 +38,7 @@ fun NoteWaterfall(
     layout: LaneLayout,
     held: Map<Int, Int>,
     bars: List<NoteBar>,
-    onShift: (lanes: Int) -> Unit,
+    onShift: (slots: Float) -> Unit,
     onPrune: (olderThanNanos: Long) -> Unit,
     modifier: Modifier = Modifier,
     secondsVisible: Float = 4f,
@@ -61,33 +61,28 @@ fun NoteWaterfall(
 
     Box(
         modifier.pointerInput(Unit) {
-            var acc = 0f
-            detectHorizontalDragGestures(onDragEnd = { acc = 0f }) { change, dx ->
+            detectHorizontalDragGestures { change, dx ->
                 change.consume()
-                acc += dx
-                val laneW = size.width.toFloat() / currentLayout.notes.size
-                val lanes = (acc / laneW).toInt()
-                if (lanes != 0) {
-                    shift(-lanes)  // drag right = see lower notes, like scrolling a roll
-                    acc -= lanes * laneW
-                }
+                val l = currentLayout
+                // Drag right = see lower notes, like scrolling a roll.
+                shift(-dx / (size.width.toFloat() / l.visible))
             }
         },
     ) {
         Canvas(Modifier.matchParentSize()) {
-            drawLanes(layout, held, playing = false, chordZoneBelow = chordZoneBelow)
+            drawRollColumns(layout, chordZoneBelow)
             val pxPerNano = size.height / (secondsVisible * 1e9f)
-            val laneW = size.width / layout.notes.size
-            val inset = (laneW * 0.18f).coerceAtLeast(2f)
+            val byNote = layout.keys(size.width).associateBy { it.note }
             for (bar in bars) {
-                val (left, w) = layout.laneBounds(bar.note, size.width) ?: continue
+                val k = byNote[bar.note] ?: continue
+                val inset = (k.width * 0.16f).coerceAtLeast(2f)
                 val bottom = if (bar.endNanos == 0L) size.height else size.height - (now - bar.endNanos) * pxPerNano
                 val top = size.height - (now - bar.startNanos) * pxPerNano
                 if (bottom < 0f) continue
                 val t = top.coerceAtLeast(0f)
                 val hue = if (chordZoneBelow != null && bar.note < chordZoneBelow) Palette.Green else Palette.Orange
                 val color = if (bar.endNanos == 0L) hue else hue.copy(alpha = 0.35f + 0.4f * bar.velocity / 127f)
-                drawRoundRect(color, Offset(left + inset, t), Size(w - 2 * inset, (bottom - t).coerceAtLeast(3f)), CornerRadius(5f, 5f))
+                drawRoundRect(color, Offset(k.left + inset, t), Size(k.width - 2 * inset, (bottom - t).coerceAtLeast(3f)), CornerRadius(5f, 5f))
             }
         }
         Text(

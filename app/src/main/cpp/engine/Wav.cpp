@@ -3,7 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+
+extern "C" int stb_vorbis_decode_memory(const unsigned char *mem, int len, int *channels, int *sample_rate,
+                                        short **output);
 
 namespace fk {
 namespace {
@@ -95,6 +99,31 @@ bool decodeWav(const std::vector<uint8_t> &b, SampleBuffer &out, std::string *er
     out.loopEnd = loopEnd;
   }
   return true;
+}
+
+bool decodeAudio(const std::vector<uint8_t> &b, SampleBuffer &out, std::string *error) {
+  if (b.size() >= 4 && std::memcmp(b.data(), "OggS", 4) == 0) {
+    int channels = 0, rate = 0;
+    short *pcm = nullptr;
+    const int frames = stb_vorbis_decode_memory(b.data(), static_cast<int>(b.size()), &channels, &rate, &pcm);
+    if (frames <= 0 || !pcm || channels <= 0) {
+      if (pcm) std::free(pcm);
+      fail(error, "could not decode Ogg Vorbis");
+      return false;
+    }
+    out.data.assign(static_cast<size_t>(frames), 0.f);
+    out.sampleRate = static_cast<float>(rate);
+    const float scale = 1.f / (32768.f * channels);
+    for (int f = 0; f < frames; ++f) {
+      int acc = 0;
+      for (int c = 0; c < channels; ++c) acc += pcm[f * channels + c];
+      out.data[f] = acc * scale;
+    }
+    std::free(pcm);
+    out.loopStart = out.loopEnd = -1;
+    return true;
+  }
+  return decodeWav(b, out, error);
 }
 
 bool writeWav16(const std::string &path, const float *data, uint32_t frames, uint32_t rate,

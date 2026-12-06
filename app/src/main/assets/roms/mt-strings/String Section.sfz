@@ -1,0 +1,16 @@
+// String Section: from MusicToys Inductor, imported by scripts/import_musictoys_voices.py
+// foldkeys: category=Mellotron reverb=330 revtime=600
+<control> default_path=samples/
+<global> loop_mode=no_loop ampeg_attack=0.03 ampeg_release=0.22
+<region> sample=43.ogg lokey=0 hikey=44 pitch_keycenter=43
+<region> sample=46.ogg lokey=45 hikey=47 pitch_keycenter=46
+<region> sample=49.ogg lokey=48 hikey=50 pitch_keycenter=49
+<region> sample=52.ogg lokey=51 hikey=53 pitch_keycenter=52
+<region> sample=55.ogg lokey=54 hikey=56 pitch_keycenter=55
+<region> sample=58.ogg lokey=57 hikey=59 pitch_keycenter=58
+<region> sample=61.ogg lokey=60 hikey=62 pitch_keycenter=61
+<region> sample=64.ogg lokey=63 hikey=66 pitch_keycenter=64
+<region> sample=68.ogg lokey=67 hikey=69 pitch_keycenter=68
+<region> sample=71.ogg lokey=70 hikey=72 pitch_keycenter=71
+<region> sample=74.ogg lokey=73 hikey=75 pitch_keycenter=74
+<region> sample=77.ogg lokey=76 hikey=127 pitch_keycenter=77

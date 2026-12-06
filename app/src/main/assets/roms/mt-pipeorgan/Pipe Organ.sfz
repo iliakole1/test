@@ -1,0 +1,16 @@
+// Pipe Organ: from MusicToys Inductor, imported by scripts/import_musictoys_voices.py
+// foldkeys: category=Mellotron reverb=460 revtime=820
+<control> default_path=samples/
+<global> loop_mode=no_loop ampeg_attack=0.02 ampeg_release=0.3
+<region> sample=43.ogg lokey=0 hikey=44 pitch_keycenter=43
+<region> sample=46.ogg lokey=45 hikey=47 pitch_keycenter=46
+<region> sample=49.ogg lokey=48 hikey=50 pitch_keycenter=49
+<region> sample=52.ogg lokey=51 hikey=53 pitch_keycenter=52
+<region> sample=55.ogg lokey=54 hikey=56 pitch_keycenter=55
+<region> sample=58.ogg lokey=57 hikey=59 pitch_keycenter=58
+<region> sample=61.ogg lokey=60 hikey=62 pitch_keycenter=61
+<region> sample=64.ogg lokey=63 hikey=65 pitch_keycenter=64
+<region> sample=67.ogg lokey=66 hikey=68 pitch_keycenter=67
+<region> sample=70.ogg lokey=69 hikey=71 pitch_keycenter=70
+<region> sample=73.ogg lokey=72 hikey=74 pitch_keycenter=73
+<region> sample=76.ogg lokey=75 hikey=127 pitch_keycenter=76

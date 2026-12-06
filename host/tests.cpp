@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "../app/src/main/cpp/engine/Chords.h"
+#include "../app/src/main/cpp/engine/Effects.h"
 #include "../app/src/main/cpp/engine/Sfz.h"
 #include "../app/src/main/cpp/engine/Synth.h"
 #include "../app/src/main/cpp/engine/Wav.h"
@@ -383,12 +384,71 @@ static void testRhythm(Synth &synth) {
   renderSeconds(synth, 3.0f);
 }
 
+static void testEffects() {
+  std::printf("delay + reverb\n");
+  // Synced 1/8 at 120 bpm: the first echo lands 250 ms (12000 samples) later.
+  Delay d;
+  d.setTempo(120.f);
+  d.setParam(Delay::P_SYNC, 3);
+  d.setParam(Delay::P_MIX, 100);
+  d.setParam(Delay::P_PINGPONG, 0);
+  d.setParam(Delay::P_FEEDBACK, 50);
+  std::vector<float> buf(2 * 48000 * 2, 0.f);
+  // Let the delay time glide to its target before the impulse.
+  std::vector<float> warm(2 * 48000, 0.f);
+  d.process(warm.data(), 48000);
+  buf[0] = buf[1] = 1.f;
+  d.process(buf.data(), 96000);
+  size_t peakAt = 1;
+  for (size_t i = 100; i < 48000; ++i)
+    if (std::fabs(buf[2 * i]) > std::fabs(buf[2 * peakAt])) peakAt = i;
+  std::printf("  first echo at %zu samples (want ~12000)\n", peakAt);
+  CHECK(peakAt > 11900 && peakAt < 12100, "echo at %zu", peakAt);
+
+  Reverb r;
+  std::vector<float> x(2 * 48000 * 4, 0.f);
+  for (int i = 0; i < 480; ++i) x[2 * i] = x[2 * i + 1] = 0.5f * std::sin(i * 0.3f);
+  r.process(x.data(), 48000 * 4);
+  float early = 0.f, late = 0.f;
+  bool finite = true;
+  for (size_t i = 4800; i < 24000; ++i) early = std::max(early, std::fabs(x[2 * i]));
+  for (size_t i = 48000 * 3; i < 48000 * 4; ++i) { late = std::max(late, std::fabs(x[2 * i])); finite &= std::isfinite(x[2 * i]); }
+  std::printf("  reverb tail %.4f early, %.6f after 3 s\n", early, late);
+  CHECK(finite && early > 0.005f && late < early * 0.05f, "reverb early %.4f late %.6f", early, late);
+}
+
+static void testOggPacks(Synth &synth) {
+  std::printf("ogg rompler packs\n");
+  synth.selectInstrument(synth.romplerIndex());
+  for (const char *pk : {"asset:roms/mt-m300a/M300 Strings A.sfz", "asset:roms/mt-flute/MK2 Flute.sfz",
+                         "asset:roms/mt-grandpiano/Splendid Grand.sfz"}) {
+    std::string err;
+    bool ok = synth.loadRomplerProgram(pk, &err);
+    CHECK(ok, "%s: %s", pk, err.c_str());
+    renderSeconds(synth, 0.05f);
+    synth.collectGarbage();
+    std::vector<float> all;
+    for (int note : {36, 55, 60, 67, 84}) {
+      synth.noteOn(static_cast<uint8_t>(note), 100);
+      auto a = renderSeconds(synth, 0.6f);
+      synth.noteOff(static_cast<uint8_t>(note));
+      Stats s = stats(a);
+      CHECK(s.rms > 0.005f && s.finite && s.peak <= 1.f, "%s note %d rms %.4f", pk, note, s.rms);
+      all.insert(all.end(), a.begin(), a.end());
+    }
+    std::string name = std::string("out/") + (std::strrchr(pk, '/') + 1) + ".wav";
+    writeWav16(name, all.data(), (uint32_t)all.size(), 48000);
+    std::printf("  %s ok\n", pk);
+  }
+}
+
 int main() {
   mkdir("out", 0755);
   Synth synth(std::make_unique<StdioFileSource>(kAssets));
   std::printf("%d instruments, %d fx params\n", synth.instrumentCount(), synth.fxParamCount());
   testSfzParser();
   testChords();
+  testEffects();
   testInstruments(synth);
   testPresetsAllSound(synth);
   testSamplerTuning(synth);
@@ -396,6 +456,7 @@ int main() {
   testLoopSeams(synth);
   testProgramSwapUnderLoad(synth);
   testRhythm(synth);
+  testOggPacks(synth);
   std::printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
   return g_fail ? 1 : 0;
 }

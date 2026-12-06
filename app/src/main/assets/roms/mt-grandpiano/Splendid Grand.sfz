@@ -1,0 +1,26 @@
+// Splendid Grand: from MusicToys Inductor, imported by scripts/import_musictoys_voices.py
+// foldkeys: category=Vintage_keys reverb=200 revtime=520
+<control> default_path=samples/
+<global> loop_mode=no_loop ampeg_attack=0.002 ampeg_release=0.45
+<region> sample=23.ogg lokey=0 hikey=25 pitch_keycenter=23
+<region> sample=27.ogg lokey=26 hikey=29 pitch_keycenter=27
+<region> sample=31.ogg lokey=30 hikey=33 pitch_keycenter=31
+<region> sample=35.ogg lokey=34 hikey=36 pitch_keycenter=35
+<region> sample=38.ogg lokey=37 hikey=39 pitch_keycenter=38
+<region> sample=41.ogg lokey=40 hikey=43 pitch_keycenter=41
+<region> sample=45.ogg lokey=44 hikey=46 pitch_keycenter=45
+<region> sample=48.ogg lokey=47 hikey=50 pitch_keycenter=48
+<region> sample=52.ogg lokey=51 hikey=53 pitch_keycenter=52
+<region> sample=55.ogg lokey=54 hikey=56 pitch_keycenter=55
+<region> sample=58.ogg lokey=57 hikey=60 pitch_keycenter=58
+<region> sample=62.ogg lokey=61 hikey=63 pitch_keycenter=62
+<region> sample=65.ogg lokey=64 hikey=67 pitch_keycenter=65
+<region> sample=69.ogg lokey=68 hikey=70 pitch_keycenter=69
+<region> sample=72.ogg lokey=71 hikey=74 pitch_keycenter=72
+<region> sample=76.ogg lokey=75 hikey=77 pitch_keycenter=76
+<region> sample=79.ogg lokey=78 hikey=80 pitch_keycenter=79
+<region> sample=82.ogg lokey=81 hikey=83 pitch_keycenter=82
+<region> sample=85.ogg lokey=84 hikey=86 pitch_keycenter=85
+<region> sample=88.ogg lokey=87 hikey=89 pitch_keycenter=88
+<region> sample=91.ogg lokey=90 hikey=92 pitch_keycenter=91
+<region> sample=93.ogg lokey=93 hikey=127 pitch_keycenter=93

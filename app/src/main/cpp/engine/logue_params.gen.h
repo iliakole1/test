@@ -115,13 +115,4 @@ inline constexpr ParamInfo kEnsembleParams[] = {
     {"SPRD", "Spread", 0, 100, 70, "percent"},
     {"TONE", "Tone", 0, 100, 70, "percent"},
 };
-inline constexpr ParamInfo kShimmerParams[] = {
-    {"TIME", "Time", 0, 1023, 700, "none"},
-    {"SHMR", "Shimmer", 0, 1023, 460, "none"},
-    {"MIX", "Mix", 0, 1023, 410, "none"},
-    {"DAMP", "Damping", 0, 100, 50, "percent"},
-    {"PDLY", "Pre-delay", 0, 200, 20, "msec"},
-    {"PTCH", "Pitch", 0, 3, 0, "strings"},
-    {"LOCT", "Low cut", 0, 100, 20, "percent"},
-};
 }  // namespace fk::gen

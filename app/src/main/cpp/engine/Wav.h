@@ -20,6 +20,9 @@ struct SampleBuffer {
 /* PCM 8/16/24/32-bit integer and 32-bit float, any channel count. */
 bool decodeWav(const std::vector<uint8_t> &bytes, SampleBuffer &out, std::string *error = nullptr);
 
+/* WAV or Ogg Vorbis, picked by the file's magic bytes. */
+bool decodeAudio(const std::vector<uint8_t> &bytes, SampleBuffer &out, std::string *error = nullptr);
+
 /* 16-bit mono writer, used by the host tools to bake ROM packs. */
 bool writeWav16(const std::string &path, const float *data, uint32_t frames, uint32_t sampleRate,
                 int64_t loopStart = -1, int64_t loopEnd = -1);

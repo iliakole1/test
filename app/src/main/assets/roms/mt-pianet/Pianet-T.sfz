@@ -1,0 +1,20 @@
+// Pianet-T: from MusicToys Inductor, imported by scripts/import_musictoys_voices.py
+// foldkeys: category=Vintage_keys reverb=140 revtime=380
+<control> default_path=samples/
+<global> loop_mode=no_loop ampeg_attack=0.002 ampeg_release=0.2
+<region> sample=29.ogg lokey=0 hikey=31 pitch_keycenter=29
+<region> sample=33.ogg lokey=32 hikey=35 pitch_keycenter=33
+<region> sample=37.ogg lokey=36 hikey=39 pitch_keycenter=37
+<region> sample=41.ogg lokey=40 hikey=43 pitch_keycenter=41
+<region> sample=45.ogg lokey=44 hikey=47 pitch_keycenter=45
+<region> sample=49.ogg lokey=48 hikey=51 pitch_keycenter=49
+<region> sample=53.ogg lokey=52 hikey=55 pitch_keycenter=53
+<region> sample=57.ogg lokey=56 hikey=59 pitch_keycenter=57
+<region> sample=61.ogg lokey=60 hikey=63 pitch_keycenter=61
+<region> sample=65.ogg lokey=64 hikey=67 pitch_keycenter=65
+<region> sample=69.ogg lokey=68 hikey=71 pitch_keycenter=69
+<region> sample=73.ogg lokey=72 hikey=75 pitch_keycenter=73
+<region> sample=77.ogg lokey=76 hikey=79 pitch_keycenter=77
+<region> sample=81.ogg lokey=80 hikey=83 pitch_keycenter=81
+<region> sample=85.ogg lokey=84 hikey=86 pitch_keycenter=85
+<region> sample=88.ogg lokey=87 hikey=127 pitch_keycenter=88

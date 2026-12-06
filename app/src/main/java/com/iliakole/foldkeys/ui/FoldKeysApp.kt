@@ -28,6 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.iliakole.foldkeys.SynthViewModel
 import com.iliakole.foldkeys.SynthViewModel.Screen
 import com.iliakole.foldkeys.fold.Posture
@@ -64,8 +70,7 @@ fun FoldKeysApp(vm: SynthViewModel, activity: Activity) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Hw.Body)) {
         val narrow = maxWidth < 600.dp
         LaunchedEffect(narrow) {
-            if (narrow && vm.layout.laneCount > 13) vm.layout = vm.layout.copy(laneCount = 13)
-            if (!narrow && vm.layout.laneCount == 13) vm.layout = vm.layout.copy(laneCount = 25)
+            vm.layout = vm.layout.copy(visible = if (narrow) 8f else 15f)
         }
 
         val panel = @Composable { m: Modifier ->
@@ -92,6 +97,7 @@ fun FoldKeysApp(vm: SynthViewModel, activity: Activity) {
                 LaneKeyboard(
                     vm.layout, vm.heldNotes, vm::noteOn, vm::noteOff, vm::expression, vm.haptics,
                     Modifier.fillMaxWidth().weight(1f), chordZoneBelow = vm.chordZoneBelow,
+                    locked = vm.keysLocked, onLayout = { vm.layout = it },
                 )
             }
         }
@@ -132,30 +138,60 @@ fun FoldKeysApp(vm: SynthViewModel, activity: Activity) {
     }
 }
 
-/** Silkscreen over the keys: the chord-zone bracket, and octave − +. */
+/** Silkscreen over the keys: the chord-zone bracket, octave − +, and the lock. */
 @Composable
 private fun KeysHeader(vm: SynthViewModel) {
     val l = vm.layout
     val split = vm.chordZoneBelow
-    val zoneLanes = if (split == null) 0 else l.notes.count { it < split }
-    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.Top) {
-        if (zoneLanes > 0) {
-            Column(Modifier.weight(zoneLanes.toFloat())) {
-                Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.Green))
-                Silk("Chord", Modifier.padding(top = 6.dp), color = Palette.Green)
-            }
-            Spacer(Modifier.width(2.dp))
-        }
-        Column(Modifier.weight((l.notes.size - zoneLanes).coerceAtLeast(1).toFloat())) {
-            Box(Modifier.fillMaxWidth().height(2.dp).background(Hw.Rubber))
-            Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                Silk("Oct", Modifier.padding(end = 6.dp))
-                RubberButton({ vm.layout = l.octave(-1) }, Modifier.width(44.dp).height(27.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 7.dp) { ButtonLabel("−", 15.sp) }
-                Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-                    Text(noteName(l.notes.first()), fontFamily = Hw.Dot, fontSize = 14.sp, color = Palette.Text)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(34.dp)) {
+        val w = constraints.maxWidth.toFloat()
+        val zone = if (split == null) 0f else l.zoneFraction(split, w)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
+            if (zone > 0.01f) {
+                Column(Modifier.weight(zone)) {
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.Green))
+                    Silk("Chord", Modifier.padding(top = 6.dp), color = Palette.Green)
                 }
-                RubberButton({ vm.layout = l.octave(1) }, Modifier.width(44.dp).height(27.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 7.dp) { ButtonLabel("+", 15.sp) }
+                Spacer(Modifier.width(2.dp))
             }
+            Column(Modifier.weight((1f - zone).coerceAtLeast(0.01f))) {
+                Box(Modifier.fillMaxWidth().height(2.dp).background(Hw.Rubber))
+                Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    Silk("Oct", Modifier.padding(end = 6.dp))
+                    RubberButton({ vm.layout = l.octave(-1) }, Modifier.width(44.dp).height(27.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 7.dp) { ButtonLabel("−", 15.sp) }
+                    Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                        Text(noteName(l.lowestNote(w)), fontFamily = Hw.Dot, fontSize = 14.sp, color = Palette.Text)
+                    }
+                    RubberButton({ vm.layout = l.octave(1) }, Modifier.width(44.dp).height(27.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 7.dp) { ButtonLabel("+", 15.sp) }
+                    Spacer(Modifier.width(10.dp))
+                    LockButton(vm.keysLocked) { vm.keysLocked = !vm.keysLocked }
+                }
+            }
+        }
+    }
+}
+
+/** Padlock toggle: locked = keys play, open = drag and pinch to arrange them. */
+@Composable
+private fun LockButton(locked: Boolean, onClick: () -> Unit) {
+    RubberButton(
+        onClick, Modifier.width(76.dp).height(27.dp),
+        color = if (locked) Hw.Small else Palette.Orange, shadow = if (locked) Hw.SmallShadow else Hw.OrangeShadow,
+        contentColor = if (locked) Palette.Text else Hw.Body, depth = 2.dp, corner = 7.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val ink = if (locked) Palette.Text else Hw.Body
+            Canvas(Modifier.size(width = 10.dp, height = 13.dp)) {
+                val bodyTop = size.height * 0.45f
+                drawRoundRect(ink, Offset(0f, bodyTop), Size(size.width, size.height - bodyTop), CornerRadius(2f, 2f))
+                val shackleRight = if (locked) size.width * 0.8f else size.width * 1.25f
+                drawArc(
+                    ink, 180f, 180f, useCenter = false,
+                    topLeft = Offset(size.width * 0.2f, 0f), size = Size(shackleRight - size.width * 0.2f, bodyTop * 1.4f),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+            ButtonLabel(if (locked) "Lock" else "Move", 10.sp)
         }
     }
 }

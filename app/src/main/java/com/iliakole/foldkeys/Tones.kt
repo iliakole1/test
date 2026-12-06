@@ -22,7 +22,10 @@ data class Tone(val number: Int, val category: String, val name: String, val act
     val playable: Boolean get() = action !is ToneAction.ImportSfz && action !is ToneAction.LoadWav
 }
 
-val TONE_CATEGORIES = listOf("FM", "Keys", "Synth", "Physical", "Rompler", "Sampler")
+val TONE_CATEGORIES = listOf("FM", "Keys", "Mellotron", "Vintage keys", "Synth", "Physical", "Rompler", "Sampler")
+
+/** "BELL" -> "Bells": the units' 4-character preset names, readable. */
+fun prettyPreset(p: String): String = PRETTY[p] ?: p
 
 private val PRETTY = mapOf(
     "BELL" to "Bells", "MRMB" to "Marimba", "VIBE" to "Vibes", "BASS" to "Bass", "BRAS" to "Brass",
@@ -36,7 +39,7 @@ fun buildTones(instruments: List<InstrumentSpec>, roms: List<RomProgram>, sample
     for (inst in instruments) {
         when (inst.family) {
             "Rompler" -> {
-                roms.forEach { raw += "Rompler" to (it.name to ToneAction.Rom(it)) }
+                roms.forEach { raw += it.category to (it.name to ToneAction.Rom(it)) }
                 raw += "Rompler" to ("Import SFZ" to ToneAction.ImportSfz)
             }
             "Sampler" -> {

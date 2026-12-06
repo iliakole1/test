@@ -153,7 +153,7 @@ std::unique_ptr<SamplerProgram> loadSfz(FileSource &files, const std::string &pa
       std::vector<uint8_t> bytes;
       auto sb = std::make_shared<SampleBuffer>();
       std::string err;
-      if (!files.read(samplePath, bytes) || !decodeWav(bytes, *sb, &err)) {
+      if (!files.read(samplePath, bytes) || !decodeAudio(bytes, *sb, &err)) {
         if (error) *error = "skipped " + samplePath + (err.empty() ? "" : ": " + err);
         cache[samplePath] = nullptr;
         return;

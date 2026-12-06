@@ -12,13 +12,17 @@ HEADERS := $(wildcard $(CPP)/engine/*.h) $(shell find $(CPP)/third_party -name "
 
 all: test
 
-build/tests: tests.cpp $(ENGINE) $(HEADERS)
+build/stb_vorbis.o: $(CPP)/third_party/stb/stb_vorbis.c
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests.cpp $(ENGINE) -o $@ -lpthread
+	$(CC) -O2 -w -c $< -o $@
 
-build/bake_rom: bake_rom.cpp $(ENGINE) $(HEADERS)
+build/tests: tests.cpp $(ENGINE) $(HEADERS) build/stb_vorbis.o
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) bake_rom.cpp $(ENGINE) -o $@ -lpthread
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests.cpp $(ENGINE) build/stb_vorbis.o -o $@ -lpthread
+
+build/bake_rom: bake_rom.cpp $(ENGINE) $(HEADERS) build/stb_vorbis.o
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) bake_rom.cpp $(ENGINE) build/stb_vorbis.o -o $@ -lpthread
 
 test: build/tests
 	./build/tests

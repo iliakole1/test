@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.iliakole.foldkeys.SynthViewModel
 import com.iliakole.foldkeys.audio.ParamSpec
+import com.iliakole.foldkeys.keys.LaneLayout
 import com.iliakole.foldkeys.keys.Scale
 import com.iliakole.foldkeys.keys.noteName
 import kotlin.math.roundToInt
@@ -112,23 +113,23 @@ fun EditPanel(vm: SynthViewModel, modifier: Modifier = Modifier) {
 private fun keyItems(vm: SynthViewModel): List<EditItem> {
     val l = vm.layout
     val scales = Scale.entries
+    val span = LaneLayout.MAX_VISIBLE - LaneLayout.MIN_VISIBLE
     return listOf(
-        EditItem("Lanes", (l.laneCount - 8) / 40f, "${l.laneCount}", 40) { vm.layout = l.copy(laneCount = 8 + (it * 40).roundToInt()) },
+        EditItem("Keys on screen", (l.visible - LaneLayout.MIN_VISIBLE) / span, "${l.visible.roundToInt()}", 0) {
+            vm.layout = l.zoomed(l.visible / (LaneLayout.MIN_VISIBLE + it * span), 0.5f)
+        },
         EditItem("Scale", l.scale.ordinal / (scales.size - 1f), l.scale.label, scales.size - 1) {
             vm.layout = l.copy(scale = scales[(it * (scales.size - 1)).roundToInt()])
         },
         EditItem("Root", l.root / 11f, noteName(l.root).substringBefore('-'), 11) { vm.layout = l.copy(root = (it * 11).roundToInt()) },
-        EditItem("Scale lock", if (l.scaleLock) 1f else 0f, if (l.scaleLock) "On" else "Off", 1) { vm.layout = l.copy(scaleLock = it > 0.5f) },
-        EditItem("Octave", l.lowNote / 108f, noteName(l.notes.first()), 9) {
-            vm.layout = l.copy(lowNote = ((it * 9).roundToInt() * 12).coerceIn(0, 127 - l.laneCount))
-        },
+        EditItem("Scale lock", if (l.scaleLock) 1f else 0f, if (l.scaleLock) "On" else "Off", 1) { vm.layout = l.withScaleLock(it > 0.5f) },
         EditItem("Haptics", if (vm.haptics) 1f else 0f, if (vm.haptics) "On" else "Off", 1) { vm.haptics = it > 0.5f },
     )
 }
 
 private val ENUM_NAMES = mapOf(
     "MODE" to listOf("I", "II", "Dual"),
-    "PTCH" to listOf("+12", "+7", "+24", "−12"),
+    "SYNC" to listOf("Free", "1/4", "1/8.", "1/8", "1/8T", "1/16"),
 )
 
 /** Prints a value the way its unit type suggests. */

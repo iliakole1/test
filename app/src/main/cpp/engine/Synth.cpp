@@ -7,29 +7,48 @@
 #include "Sfz.h"
 #include "logue_params.gen.h"
 #include "units/modfx/ensemble/dsp.h"
-#include "units/revfx/shimmer/dsp.h"
+#include "Effects.h"
 
 namespace fk {
 
-/* Chorus into shimmer reverb, both straight from nts1-mkii-lab. */
+namespace {
+const ParamInfo kDelayParams[Delay::P_COUNT] = {
+    {"TIME", "Time", 0, 1023, 420, "none"},
+    {"SYNC", "Sync", 0, 5, 3, "strings"},
+    {"FDBK", "Feedback", 0, 100, 35, "percent"},
+    {"MIX", "Mix", 0, 100, 0, "percent"},
+    {"TONE", "Tone", 0, 100, 60, "percent"},
+    {"PING", "Ping-pong", 0, 1, 1, "onoff"},
+};
+const ParamInfo kReverbParams[Reverb::P_COUNT] = {
+    {"TIME", "Size", 0, 1023, 520, "none"},
+    {"MIX", "Mix", 0, 1023, 220, "none"},
+    {"DAMP", "Damping", 0, 100, 45, "percent"},
+    {"PDLY", "Pre-delay", 0, 200, 12, "msec"},
+    {"WDTH", "Width", 0, 100, 80, "percent"},
+};
+}  // namespace
+
+/* Chorus (nts1 ensemble) into a plain delay into a plain reverb. */
 class MasterFx {
  public:
   static constexpr int kChorusCount = sizeof(gen::kEnsembleParams) / sizeof(ParamInfo);
-  static constexpr int kReverbCount = sizeof(gen::kShimmerParams) / sizeof(ParamInfo);
-  static constexpr int kCount = kChorusCount + kReverbCount;
+  static constexpr int kDelayCount = Delay::P_COUNT;
+  static constexpr int kReverbCount = Reverb::P_COUNT;
+  static constexpr int kCount = kChorusCount + kDelayCount + kReverbCount;
 
-  MasterFx() : chorusBuf_(EnsembleEngine::kBufferSize, 0.f), reverbBuf_(ShimmerEngine::kBufferSize, 0.f) {
+  MasterFx() : chorusBuf_(EnsembleEngine::kBufferSize, 0.f) {
     chorus_.init(chorusBuf_.data());
-    reverb_.init(reverbBuf_.data());
     for (int i = 0; i < kCount; ++i) {
-      const ParamInfo &src = i < kChorusCount ? gen::kEnsembleParams[i] : gen::kShimmerParams[i - kChorusCount];
-      labels_[i] = std::string(i < kChorusCount ? "Chorus " : "Reverb ") + src.label;
+      const char *prefix = i < kChorusCount ? "Chorus " : i < kChorusCount + kDelayCount ? "Delay " : "Reverb ";
+      const ParamInfo &src = i < kChorusCount ? gen::kEnsembleParams[i]
+                             : i < kChorusCount + kDelayCount ? kDelayParams[i - kChorusCount]
+                                                              : kReverbParams[i - kChorusCount - kDelayCount];
+      labels_[i] = std::string(prefix) + src.label;
       info_[i] = src;
       info_[i].label = labels_[i].c_str();
     }
-    // Gentler than the hardware defaults: a keyboard app is played dry-ish.
-    info_[2].init = 25;                 // chorus mix %
-    info_[kChorusCount + 2].init = 180; // reverb mix
+    info_[2].init = 0;  // chorus mix: off until a voice or the player wants it
     for (int i = 0; i < kCount; ++i) set(i, info_[i].init);
   }
 
@@ -41,18 +60,25 @@ class MasterFx {
     v = std::clamp(v, info_[i].min, info_[i].max);
     values_[i].store(v, std::memory_order_relaxed);
     if (i < kChorusCount) chorus_.setParam(static_cast<uint8_t>(i), v);
-    else reverb_.setParam(static_cast<uint8_t>(i - kChorusCount), v);
+    else if (i < kChorusCount + kDelayCount) delay_.setParam(i - kChorusCount, v);
+    else reverb_.setParam(i - kChorusCount - kDelayCount, v);
   }
 
+  void setTempo(float bpm) { delay_.setTempo(bpm); }
+
+  /* In place on `stereo`; `scratch` is a same-sized buffer. */
   void process(float *stereo, float *scratch, uint32_t frames) {
     chorus_.process(stereo, scratch, frames);
-    reverb_.process(scratch, stereo, frames);
+    std::memcpy(stereo, scratch, sizeof(float) * 2 * frames);
+    delay_.process(stereo, frames);
+    reverb_.process(stereo, frames);
   }
 
  private:
   EnsembleEngine chorus_;
-  ShimmerEngine reverb_;
-  std::vector<float> chorusBuf_, reverbBuf_;
+  Delay delay_;
+  Reverb reverb_;
+  std::vector<float> chorusBuf_;
   ParamInfo info_[kCount]{};
   std::string labels_[kCount];
   std::atomic<int32_t> values_[kCount]{};
@@ -200,7 +226,7 @@ bool Synth::loadUserSample(const std::string &wavPath, uint8_t rootKey, std::str
     return false;
   }
   auto s = std::make_shared<SampleBuffer>();
-  if (!decodeWav(bytes, *s, error)) return false;
+  if (!decodeAudio(bytes, *s, error)) return false;
   s->name = wavPath.substr(wavPath.find_last_of("/:") + 1);
   return postProgram(samplerIndex_, makeSingleSampleProgram(std::move(s), rootKey));
 }
@@ -298,8 +324,8 @@ void Synth::render(float *out, uint32_t frames) {
       stereo_[2 * i + 1] = s;
     }
     float *dst = out + 2 * done;
+    fx_->setTempo(static_cast<float>(rhythm_->value(Rhythm::P_TEMPO)));
     fx_->process(stereo_.data(), dst, n);
-    // MasterFx leaves the result in its first buffer; copy it out.
     std::memcpy(dst, stereo_.data(), sizeof(float) * 2 * n);
     done += n;
   }
