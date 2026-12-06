@@ -80,6 +80,12 @@ class NativeEngine(assets: AssetManager) : AutoCloseable {
     fun rhythmState(): IntArray = nativeRhythmState(handle)
     val chordName: String get() = nativeChordName(handle)
 
+    /** Sequencer: commands are Sequencer::Command values (see Sequencer.h). */
+    fun seqCommand(cmd: Int, value: Int = 0) = nativeSeqCommand(handle, cmd, value)
+    fun seqAddNote(start: Int, note: Int, length: Int, velocity: Int) = nativeSeqAddNote(handle, start, note, length, velocity)
+    fun seqRemoveNote(start: Int, note: Int) = nativeSeqRemoveNote(handle, start, note)
+    fun seqState(): IntArray = nativeSeqState(handle)
+
     fun paramValue(instrument: Int, param: Int): Int = nativeParamValue(handle, instrument, param)
     fun fxParamValue(param: Int): Int = nativeFxParamValue(handle, param)
 
@@ -142,6 +148,10 @@ class NativeEngine(assets: AssetManager) : AutoCloseable {
     private external fun nativeRhythmCommand(h: Long, c: Int)
     private external fun nativeRhythmState(h: Long): IntArray
     private external fun nativeChordName(h: Long): String
+    private external fun nativeSeqCommand(h: Long, cmd: Int, value: Int)
+    private external fun nativeSeqAddNote(h: Long, start: Int, note: Int, len: Int, vel: Int)
+    private external fun nativeSeqRemoveNote(h: Long, start: Int, note: Int)
+    private external fun nativeSeqState(h: Long): IntArray
     private external fun nativeLoadRomplerProgram(h: Long, path: String): String?
     private external fun nativeLoadUserSample(h: Long, path: String, root: Int): String?
     private external fun nativeCollectGarbage(h: Long)

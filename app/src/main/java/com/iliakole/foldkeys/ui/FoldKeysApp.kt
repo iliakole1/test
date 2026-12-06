@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import com.iliakole.foldkeys.SynthViewModel
 import com.iliakole.foldkeys.SynthViewModel.Screen
 import com.iliakole.foldkeys.fold.Posture
@@ -81,6 +82,7 @@ fun FoldKeysApp(vm: SynthViewModel, activity: Activity) {
                     { wavPicker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }, pm,
                 )
                 vm.screen == Screen.Edit -> EditPanel(vm, pm)
+                vm.screen == Screen.Seq -> SeqPanel(vm, pm)
                 narrow -> CoverPanel(vm, pm)
                 else -> PlayPanel(vm, pm)
             }
@@ -156,7 +158,9 @@ private fun KeysHeader(vm: SynthViewModel) {
             }
             Column(Modifier.weight((1f - zone).coerceAtLeast(0.01f))) {
                 Box(Modifier.fillMaxWidth().height(2.dp).background(Hw.Rubber))
-                Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SeqControls(vm)
+                    Spacer(Modifier.weight(1f))
                     Silk("Oct", Modifier.padding(end = 6.dp))
                     RubberButton({ vm.layout = l.octave(-1) }, Modifier.width(44.dp).height(27.dp), color = Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 7.dp) { ButtonLabel("−", 15.sp) }
                     Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
@@ -168,6 +172,33 @@ private fun KeysHeader(vm: SynthViewModel) {
                 }
             }
         }
+    }
+}
+
+/** Koala-style sequencer transport, right where you play: record, play, open the editor. */
+@Composable
+private fun SeqControls(vm: SynthViewModel) {
+    val s = vm.seq
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val recOn = s.recording
+        RubberButton(
+            vm::seqRecord, Modifier.width(62.dp).height(27.dp),
+            color = if (recOn) RecRed else Hw.Small, shadow = if (recOn) Color(0xFF8A2226) else Hw.SmallShadow,
+            depth = 2.dp, corner = 7.dp,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Led(recOn, if (recOn) Color.White else RecRed, 8.dp)
+                ButtonLabel("Rec", 10.sp)
+            }
+        }
+        RubberButton(
+            vm::seqPlayStop, Modifier.width(48.dp).height(27.dp),
+            color = if (s.playing || s.pending) Hw.RubberSel else Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 7.dp,
+        ) { ButtonLabel(if (s.playing || s.pending) "■" else "▶", 12.sp) }
+        RubberButton(
+            { vm.screen = Screen.Seq }, Modifier.width(66.dp).height(27.dp),
+            color = if (vm.screen == Screen.Seq) Hw.RubberSel else Hw.Small, shadow = Hw.SmallShadow, depth = 2.dp, corner = 7.dp,
+        ) { ButtonLabel("Seq ${"ABCD"[s.pattern]}", 10.sp) }
     }
 }
 

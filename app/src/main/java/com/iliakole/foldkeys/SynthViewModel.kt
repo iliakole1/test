@@ -80,7 +80,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- V2: screens, numbered tones, macro knobs ---------------------------
 
-    enum class Screen { Play, Sounds, Edit }
+    enum class Screen { Play, Sounds, Edit, Seq }
     var screen by mutableStateOf(Screen.Play)
     var haptics by mutableStateOf(true)
     /** Keys locked = they play. Unlocked = drag/pinch arranges them. */
@@ -224,6 +224,55 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
         return m
     }
 
+    // ---- sequencer -----------------------------------------------------------
+
+    data class SeqNoteUi(val start: Int, val length: Int, val note: Int, val velocity: Int)
+    data class SeqUi(
+        val playing: Boolean = false,
+        val recording: Boolean = false,
+        val pending: Boolean = false,
+        val countIn: Boolean = false,
+        val pattern: Int = 0,
+        val bars: Int = 2,
+        val quantize: Int = 2,
+        val beatsPerBar: Int = 4,
+        val position: Int = 0,
+        val patternTicks: Int = 768,
+        val filled: List<Boolean> = listOf(false, false, false, false),
+        val version: Int = -1,
+        val canUndo: Boolean = false,
+    )
+    var seq by mutableStateOf(SeqUi())
+        private set
+    var seqNotes by mutableStateOf<List<SeqNoteUi>>(emptyList())
+        private set
+
+    private fun pollSeq() {
+        val a = engine.seqState()
+        val next = SeqUi(
+            a[0] == 1, a[1] == 1, a[2] == 1, a[3] == 1, a[4], a[5], a[6], a[7], a[8], a[9],
+            listOf(a[10] == 1, a[11] == 1, a[12] == 1, a[13] == 1), a[14], a[15] == 1,
+        )
+        if (next.version != seq.version) {
+            seqNotes = (16 until a.size step 4).map { SeqNoteUi(a[it], a[it + 1], a[it + 2], a[it + 3]) }
+        }
+        if (next != seq) seq = next
+    }
+
+    fun seqPlayStop() = engine.seqCommand(0)
+    fun seqRecord() = engine.seqCommand(1)
+    fun seqPattern(i: Int) = engine.seqCommand(2, i)
+    fun seqBars(bars: Int) = engine.seqCommand(3, listOf(1, 2, 4, 8).indexOf(bars).coerceAtLeast(0))
+    fun seqQuantize(i: Int) = engine.seqCommand(4, i)
+    fun seqUndo() = engine.seqCommand(5)
+    fun seqClear() = engine.seqCommand(6)
+
+    /** Tap in the editor: remove the note there, or add one a grid step long. */
+    fun seqToggle(tick: Int, note: Int, length: Int) {
+        val hit = seqNotes.any { it.note == note && tick >= it.start && tick < it.start + maxOf(it.length, 1) }
+        if (hit) engine.seqRemoveNote(tick, note) else engine.seqAddNote(tick, note, length, 100)
+    }
+
     /** Held notes (for lane highlights) and the scrolling piano-roll history. */
     val heldNotes = mutableStateMapOf<Int, Int>()  // note -> velocity
     val noteBars = mutableStateListOf<NoteBar>()
@@ -244,6 +293,7 @@ class SynthViewModel(app: Application) : AndroidViewModel(app) {
                 val st = engine.rhythmState()
                 val next = RhythmUi(st[0] == 1, st[1] == 1, st[2], st[3], st[4], engine.chordName)
                 if (next != rhythm) rhythm = next
+                pollSeq()
                 delay(33)
             }
         }

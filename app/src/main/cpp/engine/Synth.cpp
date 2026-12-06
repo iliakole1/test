@@ -91,7 +91,7 @@ constexpr uint32_t kFadeMax = 48000 * 3;  // let a switched-away instrument ring
 
 Synth::Synth(std::unique_ptr<FileSource> files)
     : files_(std::move(files)), instruments_(makeInstruments()), fx_(std::make_unique<MasterFx>()),
-      rhythm_(std::make_unique<Rhythm>()) {
+      rhythm_(std::make_unique<Rhythm>()), seq_(std::make_unique<Sequencer>()) {
   for (int i = 0; i < instrumentCount(); ++i) {
     const std::string fam = instruments_[i]->family();
     if (fam == "Rompler") romplerIndex_ = i;
@@ -204,6 +204,32 @@ void Synth::rhythmCommand(int command) {
   post(e);
 }
 
+void Synth::seqCommand(int command, int value) {
+  Event e;
+  e.type = Ev::kSeqCmd;
+  e.a = static_cast<uint8_t>(command);
+  e.value = value;
+  post(e);
+}
+
+void Synth::seqAddNote(int start, int note, int length, int velocity) {
+  Event e;
+  e.type = Ev::kSeqAdd;
+  e.value = start;
+  e.a = static_cast<uint8_t>(note);
+  e.b = static_cast<uint8_t>(velocity);
+  e.instrument = static_cast<int16_t>(length);
+  post(e);
+}
+
+void Synth::seqRemoveNote(int start, int note) {
+  Event e;
+  e.type = Ev::kSeqRemove;
+  e.value = start;
+  e.a = static_cast<uint8_t>(note);
+  post(e);
+}
+
 bool Synth::postProgram(int instrument, std::unique_ptr<SamplerProgram> p) {
   if (instrument < 0 || !p) return false;
   Event e;
@@ -247,6 +273,7 @@ void Synth::handle(const Event &e) {
         rhythm_->zoneNoteOn(e.a);
       } else {
         cur.noteOn(e.a, e.b);
+        seq_->liveNoteOn(e.a, e.b);
         rhythm_->notePlayed();
       }
       break;
@@ -256,6 +283,7 @@ void Synth::handle(const Event &e) {
         break;
       }
       cur.noteOff(e.a);
+      seq_->liveNoteOff(e.a);
       if (fading_ >= 0) instruments_[fading_]->noteOff(e.a);
       break;
     case Ev::kAllOff:
@@ -264,6 +292,7 @@ void Synth::handle(const Event &e) {
       break;
     case Ev::kSelect:
       if (e.instrument == active_) break;
+      seq_->stopAll(cur);
       cur.allNotesOff();
       fading_ = active_;  // keeps rendering until its tails are done
       fadeFrames_ = 0;
@@ -287,6 +316,13 @@ void Synth::handle(const Event &e) {
     case Ev::kGain: gain_ = e.f; break;
     case Ev::kRhythmParam: rhythm_->setParam(e.a, e.value); break;
     case Ev::kRhythmCmd: rhythm_->command(e.a); break;
+    case Ev::kSeqCmd:
+      seq_->setTransportRunning(running_);
+      seq_->command(e.a, e.value);
+      if (!seq_->wantsTransport()) seq_->stopAll(cur);
+      break;
+    case Ev::kSeqAdd: seq_->addNote(e.value, e.a, e.instrument, e.b); break;
+    case Ev::kSeqRemove: seq_->removeNote(e.value, e.a); break;
     case Ev::kSwap: {
       auto *s = static_cast<SamplerInstrument *>(instruments_[e.instrument].get());
       const SamplerProgram *old = s->swapProgram(e.program);
@@ -299,36 +335,74 @@ void Synth::handle(const Event &e) {
   }
 }
 
+/* One transport tick: bar lines start whatever is waiting, the rhythm steps
+ * on its grid, the sequencer plays, and a click counts in recordings that
+ * have no drums under them. */
+void Synth::onTick() {
+  const int bpb = rhythm_->beatsPerBar();
+  const int barTicks = bpb * Sequencer::kPpq;
+  const bool barLine = tick_ % barTicks == 0;
+  if (barLine && rhythm_->startPending()) rhythm_->begin();
+  if (rhythm_->playing()) {
+    const int tps = Sequencer::kPpq / std::max(1, rhythm_->stepsPerBeat());
+    if (tick_ % tps == 0) rhythm_->tick(static_cast<int>((tick_ % barTicks) / tps));
+  }
+  seq_->tick(tick_, barLine, bpb, *instruments_[active_]);
+  if ((seq_->countingIn() || seq_->recording()) && !rhythm_->playing() && tick_ % Sequencer::kPpq == 0) {
+    rhythm_->click(barLine);
+  }
+  ++tick_;
+}
+
+void Synth::renderSegment(float *out, uint32_t n) {
+  instruments_[active_]->process(mono_.data(), n);
+  if (fading_ >= 0) {
+    Instrument &f = *instruments_[fading_];
+    f.process(monoFade_.data(), n);
+    for (uint32_t i = 0; i < n; ++i) mono_[i] += monoFade_[i];
+    fadeFrames_ += n;
+    if (f.activeVoices() == 0 || fadeFrames_ > kFadeMax) {
+      f.allNotesOff();
+      fading_ = -1;
+    }
+  }
+  rhythm_->process(mono_.data(), n);
+  for (uint32_t i = 0; i < n; ++i) {
+    const float s = mono_[i] * gain_;
+    stereo_[2 * i] = s;
+    stereo_[2 * i + 1] = s;
+  }
+  fx_->setTempo(rhythm_->tempo());
+  fx_->process(stereo_.data(), out, n);
+  std::memcpy(out, stereo_.data(), sizeof(float) * 2 * n);
+}
+
 void Synth::render(float *out, uint32_t frames) {
   Event e;
   while (events_.pop(e)) handle(e);
 
+  const bool wanted = rhythm_->playing() || rhythm_->startPending() || seq_->wantsTransport();
+  if (!running_ && wanted) {
+    running_ = true;
+    tick_ = 0;
+    toNextTick_ = 0.0;
+    seq_->transportStarted(0);
+  }
+
   uint32_t done = 0;
   while (done < frames) {
-    const uint32_t n = std::min(kMaxBlock, frames - done);
-    instruments_[active_]->process(mono_.data(), n);
-    if (fading_ >= 0) {
-      Instrument &f = *instruments_[fading_];
-      f.process(monoFade_.data(), n);
-      for (uint32_t i = 0; i < n; ++i) mono_[i] += monoFade_[i];
-      fadeFrames_ += n;
-      if (f.activeVoices() == 0 || fadeFrames_ > kFadeMax) {
-        f.allNotesOff();
-        fading_ = -1;
-      }
+    if (running_ && toNextTick_ < 1.0) {
+      onTick();
+      toNextTick_ += dsp::kSampleRate * 60.0 / (rhythm_->tempo() * Sequencer::kPpq);
+      if (!rhythm_->playing() && !rhythm_->startPending() && !seq_->wantsTransport()) running_ = false;
     }
-    rhythm_->process(mono_.data(), n);
-    for (uint32_t i = 0; i < n; ++i) {
-      const float s = mono_[i] * gain_;
-      stereo_[2 * i] = s;
-      stereo_[2 * i + 1] = s;
-    }
-    float *dst = out + 2 * done;
-    fx_->setTempo(static_cast<float>(rhythm_->value(Rhythm::P_TEMPO)));
-    fx_->process(stereo_.data(), dst, n);
-    std::memcpy(dst, stereo_.data(), sizeof(float) * 2 * n);
+    uint32_t n = std::min(kMaxBlock, frames - done);
+    if (running_) n = std::min<uint32_t>(n, static_cast<uint32_t>(std::max(1.0, toNextTick_)));
+    renderSegment(out + 2 * done, n);
+    if (running_) toNextTick_ -= n;
     done += n;
   }
+  seq_->publish();
   activeVoices_.store(instruments_[active_]->activeVoices(), std::memory_order_relaxed);
 }
 

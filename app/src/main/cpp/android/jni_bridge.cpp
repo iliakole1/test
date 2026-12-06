@@ -166,6 +166,31 @@ FK_JNI(jstring, nativeChordName)(JNIEnv *env, jobject, jlong h) {
   return env->NewStringUTF(fk::chordName(N(h)->synth->rhythm().chord()).c_str());
 }
 
+// ---- sequencer ---------------------------------------------------------------
+FK_JNI(void, nativeSeqCommand)(JNIEnv *, jobject, jlong h, jint cmd, jint value) { N(h)->synth->seqCommand(cmd, value); }
+FK_JNI(void, nativeSeqAddNote)(JNIEnv *, jobject, jlong h, jint start, jint note, jint len, jint vel) {
+  N(h)->synth->seqAddNote(start, note, len, vel);
+}
+FK_JNI(void, nativeSeqRemoveNote)(JNIEnv *, jobject, jlong h, jint start, jint note) { N(h)->synth->seqRemoveNote(start, note); }
+/* [playing, recording, pending, countIn, pattern, bars, quantize, beatsPerBar, position,
+ *  patternTicks, filled0..3, version, canUndo] then [start, length, note, velocity] per note. */
+FK_JNI(jintArray, nativeSeqState)(JNIEnv *env, jobject, jlong h) {
+  std::vector<fk::SeqNote> notes;
+  fk::SeqInfo i;
+  N(h)->synth->seqSnapshot(notes, i);
+  std::vector<jint> v = {i.playing, i.recording, i.pending, i.countIn, i.pattern, i.bars, i.quantize, i.beatsPerBar,
+                         i.position, i.patternTicks, i.filled[0], i.filled[1], i.filled[2], i.filled[3], i.version, i.canUndo};
+  for (const auto &n : notes) {
+    v.push_back(n.start);
+    v.push_back(n.length);
+    v.push_back(n.note);
+    v.push_back(n.velocity);
+  }
+  jintArray arr = env->NewIntArray(static_cast<jsize>(v.size()));
+  env->SetIntArrayRegion(arr, 0, static_cast<jsize>(v.size()), v.data());
+  return arr;
+}
+
 FK_JNI(jstring, nativeLoadRomplerProgram)(JNIEnv *env, jobject, jlong h, jstring path) {
   std::string err;
   const bool ok = N(h)->synth->loadRomplerProgram(str(env, path), &err);

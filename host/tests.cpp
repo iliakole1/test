@@ -18,6 +18,7 @@
 
 #include "../app/src/main/cpp/engine/Chords.h"
 #include "../app/src/main/cpp/engine/Effects.h"
+#include "../app/src/main/cpp/engine/Sequencer.h"
 #include "../app/src/main/cpp/engine/Sfz.h"
 #include "../app/src/main/cpp/engine/Synth.h"
 #include "../app/src/main/cpp/engine/Wav.h"
@@ -442,6 +443,135 @@ static void testOggPacks(Synth &synth) {
   }
 }
 
+/* Records which notes the sequencer plays, and on which tick. */
+struct Probe : Instrument {
+  std::vector<std::pair<int64_t, int>> on, off;
+  int64_t now = 0;
+  const char *name() const override { return "probe"; }
+  const char *family() const override { return "test"; }
+  int paramCount() const override { return 0; }
+  const ParamInfo &param(int) const override { static ParamInfo p{"", "", 0, 0, 0, ""}; return p; }
+  void setParam(int, int32_t) override {}
+  void noteOn(uint8_t n, uint8_t) override { on.push_back({now, n}); }
+  void noteOff(uint8_t n) override { off.push_back({now, n}); }
+  void allNotesOff() override {}
+  void setBend(float) override {}
+  void process(float *o, uint32_t f) override { std::fill(o, o + f, 0.f); }
+  int activeVoices() const override { return 0; }
+};
+
+static void testSequencer() {
+  std::printf("sequencer\n");
+  const int ppq = Sequencer::kPpq, bar = 4 * ppq;
+  Sequencer seq;
+  Probe probe;
+  int64_t t = 0;
+  auto run = [&](int ticks) {
+    for (int i = 0; i < ticks; ++i, ++t) {
+      probe.now = t;
+      seq.tick(t, t % bar == 0, 4, probe);
+    }
+  };
+  // Record with a one-bar count-in (no drums running), 1 bar long, 1/16 quantize.
+  seq.command(Sequencer::kBars, 0);
+  seq.command(Sequencer::kQuantize, 2);
+  seq.setTransportRunning(false);
+  seq.command(Sequencer::kRecord, 0);
+  run(bar / 2);
+  CHECK(seq.countingIn(), "no count-in");
+  run(bar / 2);  // bar line: recording starts at t = bar
+  run(ppq + 3);  // a little late for beat 2
+  seq.liveNoteOn(60, 100);
+  run(ppq / 2);
+  seq.liveNoteOff(60);
+  run(ppq / 2 - 5);  // just early for beat 3 (snaps ahead: must not double this pass)
+  seq.liveNoteOn(64, 90);
+  run(ppq);
+  seq.liveNoteOff(64);
+  seq.command(Sequencer::kRecord, 0);  // stop recording, keep looping
+  seq.publish();
+  std::vector<SeqNote> notes;
+  SeqInfo info;
+  seq.snapshot(notes, info);
+  CHECK(notes.size() == 2, "notes %zu", notes.size());
+  if (notes.size() == 2) {
+    CHECK(notes[0].start == ppq && notes[0].note == 60, "first at %d", notes[0].start);
+    CHECK(notes[1].start == 2 * ppq && notes[1].note == 64, "second at %d", notes[1].start);
+    CHECK(std::abs(notes[0].length - ppq / 2) <= 6, "length %d", notes[0].length);
+  }
+  // The early note must not have played in its own pass.
+  int earlyPlays = 0;
+  for (auto &e : probe.on) if (e.second == 64) ++earlyPlays;
+  CHECK(earlyPlays == 0, "early note doubled (%d)", earlyPlays);
+
+  // Next pass plays both, exactly on the grid.
+  probe.on.clear();
+  const int64_t loopStart = ((t - bar) / bar + 1) * bar + bar;  // next loop start after recording began at `bar`
+  run(static_cast<int>(loopStart - t) + bar);
+  std::vector<int64_t> at60, at64;
+  for (auto &e : probe.on) (e.second == 60 ? at60 : at64).push_back((e.first - bar) % bar);
+  CHECK(!at60.empty() && at60.back() == ppq, "60 not on beat 2");
+  CHECK(!at64.empty() && at64.back() == 2 * ppq, "64 not on beat 3");
+
+  // Overdub, then undo takes back only that pass.
+  seq.command(Sequencer::kRecord, 0);
+  run(ppq * 3 - static_cast<int>((t - bar) % bar) + bar);  // somewhere in the next pass
+  seq.liveNoteOn(67, 80);
+  run(10);
+  seq.liveNoteOff(67);
+  seq.command(Sequencer::kRecord, 0);
+  seq.publish();
+  seq.snapshot(notes, info);
+  CHECK(notes.size() == 3, "after overdub %zu", notes.size());
+  seq.command(Sequencer::kUndo, 0);
+  seq.publish();
+  seq.snapshot(notes, info);
+  CHECK(notes.size() == 2, "after undo %zu", notes.size());
+
+  // Editing, pattern switch on the loop, stop silences everything.
+  seq.addNote(3 * ppq, 72, ppq, 100);
+  seq.publish();
+  seq.snapshot(notes, info);
+  CHECK(notes.size() == 3, "add %zu", notes.size());
+  seq.removeNote(3 * ppq + 10, 72);
+  seq.publish();
+  seq.snapshot(notes, info);
+  CHECK(notes.size() == 2, "remove %zu", notes.size());
+  seq.command(Sequencer::kPattern, 1);
+  run(bar * 2);
+  seq.publish();
+  seq.snapshot(notes, info);
+  CHECK(info.pattern == 1 && notes.empty() && info.filled[0] == 1, "pattern switch");
+  seq.command(Sequencer::kPlayStop, 0);
+  seq.stopAll(probe);
+  CHECK(!seq.wantsTransport(), "did not stop");
+}
+
+/* Rhythm running: a sequencer started mid-bar waits for the bar line. */
+static void testTransportSync(Synth &synth) {
+  std::printf("transport sync\n");
+  const Rhythm &r = synth.rhythm();
+  synth.setRhythmParam(rp(r, "SYNC"), 0);
+  synth.setRhythmParam(rp(r, "TMPO"), 120);
+  synth.setRhythmParam(rp(r, "STYL"), 0);
+  synth.rhythmCommand(Rhythm::kStartStop);
+  renderFrames(synth, 6000 * 5);  // 1.25 beats in
+  synth.seqCommand(Sequencer::kPlayStop, 0);
+  std::vector<SeqNote> notes;
+  SeqInfo info;
+  renderFrames(synth, 6000 * 2);
+  synth.seqSnapshot(notes, info);
+  CHECK(info.pending && !info.playing, "seq should wait for the bar line");
+  renderFrames(synth, 6000 * 10);  // past the bar line at 16 steps
+  synth.seqSnapshot(notes, info);
+  CHECK(info.playing, "seq did not start on the bar");
+  CHECK(r.stepIndex() == (info.position / 24) % 16, "rhythm step %d vs seq pos %d", r.stepIndex(), info.position);
+  synth.seqCommand(Sequencer::kPlayStop, 0);
+  synth.rhythmCommand(Rhythm::kStartStop);
+  renderSeconds(synth, 3.f);
+  for (int i = 0; i < Rhythm::paramCount(); ++i) synth.setRhythmParam(i, Rhythm::param(i).init);
+}
+
 int main() {
   mkdir("out", 0755);
   Synth synth(std::make_unique<StdioFileSource>(kAssets));
@@ -449,6 +579,7 @@ int main() {
   testSfzParser();
   testChords();
   testEffects();
+  testSequencer();
   testInstruments(synth);
   testPresetsAllSound(synth);
   testSamplerTuning(synth);
@@ -457,6 +588,7 @@ int main() {
   testProgramSwapUnderLoad(synth);
   testRhythm(synth);
   testOggPacks(synth);
+  testTransportSync(synth);
   std::printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
   return g_fail ? 1 : 0;
 }

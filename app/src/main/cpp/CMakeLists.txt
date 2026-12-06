@@ -13,6 +13,7 @@ add_library(foldkeys SHARED
     engine/Sfz.cpp
     engine/Rhythm.cpp
     engine/Chords.cpp
+    engine/Sequencer.cpp
     engine/Wav.cpp
     engine/FileSource.cpp
     third_party/stb/stb_vorbis.c

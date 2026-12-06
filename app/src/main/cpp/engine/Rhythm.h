@@ -68,13 +68,22 @@ class Rhythm {
   void zoneNoteOff(uint8_t note);
   /* Any note played on the keys; starts an armed (sync) rhythm. */
   void notePlayed();
-  /* Adds the rhythm section into `out`. */
+  /* Adds the rhythm section's audio into `out`. Timing comes from tick(). */
   void process(float *out, uint32_t frames);
 
- private:
+  // ---- driven by Synth's transport (audio thread) ------------------------
+  /* Waiting to start on the transport's next bar line. */
+  bool startPending() const { return startPending_; }
   void begin();
+  /* One rhythm step, `stepInBar` counted from the bar line. */
+  void tick(int stepInBar);
+  /* Metronome click for recording without drums. */
+  void click(bool accent) { drums_.trigger(accent ? Drum::kCowbell : Drum::kRim, accent ? 0.8f : 0.6f); }
+  int beatsPerBar() const { return stepsPerBar() / stepsPerBeat(); }
+  float tempo() const { return tempo_; }
+
+ private:
   void stop();
-  void doStep();
   void playDrums(const RhythmStyle &s, int step, bool fill);
   void playBass(char c);
   void playChord(char c);
@@ -93,7 +102,7 @@ class Rhythm {
 
   bool playing_ = false, armed_ = false;
   int step_ = 0;
-  double toNextStep_ = 0.0;
+  bool startPending_ = false;
   bool fillPending_ = false, fillActive_ = false, crashNext_ = false;
 
   std::bitset<128> zoneHeld_;

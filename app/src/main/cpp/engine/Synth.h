@@ -17,6 +17,7 @@
 #include "FileSource.h"
 #include "Instrument.h"
 #include "Rhythm.h"
+#include "Sequencer.h"
 #include "SamplerInstrument.h"
 #include "SpscQueue.h"
 
@@ -57,6 +58,12 @@ class Synth {
   void setRhythmParam(int param, int32_t value);
   void rhythmCommand(int command);
 
+  // ---- sequencer ----------------------------------------------------------
+  void seqCommand(int command, int value);
+  void seqAddNote(int start, int note, int length, int velocity);
+  void seqRemoveNote(int start, int note);
+  int seqSnapshot(std::vector<SeqNote> &notes, SeqInfo &info) { return seq_->snapshot(notes, info); }
+
   /* Blocking file work: call from a background thread. */
   bool loadRomplerProgram(const std::string &sfzPath, std::string *error = nullptr);
   bool loadUserSample(const std::string &wavPath, uint8_t rootKey, std::string *error = nullptr);
@@ -69,7 +76,7 @@ class Synth {
   int activeVoices() const { return activeVoices_.load(std::memory_order_relaxed); }
 
  private:
-  enum class Ev : uint8_t { kNoteOn, kNoteOff, kAllOff, kSelect, kParam, kFxParam, kExpr, kBend, kGain, kSwap, kRhythmParam, kRhythmCmd };
+  enum class Ev : uint8_t { kNoteOn, kNoteOff, kAllOff, kSelect, kParam, kFxParam, kExpr, kBend, kGain, kSwap, kRhythmParam, kRhythmCmd, kSeqCmd, kSeqAdd, kSeqRemove };
   struct Event {
     Ev type = Ev::kAllOff;
     uint8_t a = 0, b = 0;
@@ -81,12 +88,15 @@ class Synth {
 
   void post(const Event &e);
   void handle(const Event &e);
+  void onTick();
+  void renderSegment(float *out, uint32_t frames);
   bool postProgram(int instrument, std::unique_ptr<SamplerProgram> p);
 
   std::unique_ptr<FileSource> files_;
   std::vector<std::unique_ptr<Instrument>> instruments_;
   std::unique_ptr<MasterFx> fx_;
   std::unique_ptr<Rhythm> rhythm_;
+  std::unique_ptr<Sequencer> seq_;
   int romplerIndex_ = -1, samplerIndex_ = -1;
 
   std::mutex postMutex_;
@@ -100,6 +110,11 @@ class Synth {
   float gain_ = 0.8f;
   float expression_ = 0.f, bend_ = 0.f;
   std::vector<float> mono_, monoFade_, stereo_;
+
+  // Transport: one clock at Sequencer::kPpq ticks per beat for rhythm and sequencer.
+  bool running_ = false;
+  int64_t tick_ = 0;
+  double toNextTick_ = 0.0;
 
   std::atomic<int> selected_{0};
   std::atomic<int> activeVoices_{0};

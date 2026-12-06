@@ -7,7 +7,7 @@ CPP := ../app/src/main/cpp
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter \
             -I$(CPP)/engine -I$(CPP)/third_party/nts1 -I$(CPP)/third_party/nts1/common
 ENGINE := $(CPP)/engine/Synth.cpp $(CPP)/engine/Instruments.cpp $(CPP)/engine/SamplerInstrument.cpp \
-          $(CPP)/engine/Sfz.cpp $(CPP)/engine/Rhythm.cpp $(CPP)/engine/Chords.cpp $(CPP)/engine/Wav.cpp $(CPP)/engine/FileSource.cpp
+          $(CPP)/engine/Sfz.cpp $(CPP)/engine/Rhythm.cpp $(CPP)/engine/Chords.cpp $(CPP)/engine/Sequencer.cpp $(CPP)/engine/Wav.cpp $(CPP)/engine/FileSource.cpp
 HEADERS := $(wildcard $(CPP)/engine/*.h) $(shell find $(CPP)/third_party -name "*.h")
 
 all: test

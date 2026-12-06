@@ -163,27 +163,28 @@ void Rhythm::setParam(int i, int32_t v) {
     case P_LOFI: drums_.setLofi(v * 0.01f); break;
     default: break;
   }
-  armedFlag_.store(armed_, std::memory_order_relaxed);
+  armedFlag_.store(armed_ || startPending_, std::memory_order_relaxed);
 }
 
 void Rhythm::command(int cmd) {
   if (cmd == kStartStop) {
     if (playing_) stop();
     else if (armed_) armed_ = false;   // second press cancels a waiting sync start
+    else if (startPending_) startPending_ = false;
     else if (sync_) armed_ = true;
-    else begin();
+    else startPending_ = true;
   } else if (cmd == kFill) {
     if (playing_) fillPending_ = true;
-    else begin();
+    else startPending_ = true;
   }
-  armedFlag_.store(armed_, std::memory_order_relaxed);
+  armedFlag_.store(armed_ || startPending_, std::memory_order_relaxed);
 }
 
 void Rhythm::begin() {
   playing_ = true;
   armed_ = false;
+  startPending_ = false;
   step_ = 0;
-  toNextStep_ = 0.0;
   fillPending_ = fillActive_ = false;
   crashNext_ = false;
   playingFlag_.store(true, std::memory_order_relaxed);
@@ -192,6 +193,8 @@ void Rhythm::begin() {
 
 void Rhythm::stop() {
   playing_ = false;
+  startPending_ = false;
+  armedFlag_.store(armed_, std::memory_order_relaxed);
   releaseChord();
   if (bassNote_ >= 0) bass_->noteOff(static_cast<uint8_t>(bassNote_));
   bassNote_ = -1;
@@ -199,7 +202,11 @@ void Rhythm::stop() {
 }
 
 void Rhythm::notePlayed() {
-  if (armed_) begin();
+  if (armed_) {
+    armed_ = false;
+    startPending_ = true;  // the transport starts it (now, or on the next bar)
+    armedFlag_.store(true, std::memory_order_relaxed);
+  }
 }
 
 void Rhythm::zoneNoteOn(uint8_t note) {
@@ -298,9 +305,10 @@ void Rhythm::playDrums(const RhythmStyle &s, int step, bool fill) {
   }
 }
 
-void Rhythm::doStep() {
+void Rhythm::tick(int stepInBar) {
+  if (!playing_) return;
   const RhythmStyle &s = kStyles[style_];
-  if (step_ >= s.steps) step_ = 0;
+  step_ = stepInBar % s.steps;
   if (step_ == 0) {
     fillActive_ = fillPending_;
     fillPending_ = false;
@@ -313,21 +321,13 @@ void Rhythm::doStep() {
   playBass(at(s.bass, step_));
   playChord(at(s.chord, step_));
   stepFlag_.store(step_, std::memory_order_relaxed);
-
-  if (++step_ >= s.steps) {
-    step_ = 0;
-    if (fillActive_) crashNext_ = true;
-  }
-  toNextStep_ += dsp::kSampleRate * 60.0 / (tempo_ * s.stepsPerBeat);
+  if (step_ == s.steps - 1 && fillActive_) crashNext_ = true;
 }
 
 void Rhythm::process(float *out, uint32_t frames) {
   uint32_t done = 0;
   while (done < frames) {
-    if (playing_ && toNextStep_ < 1.0) doStep();
-    uint32_t n = std::min<uint32_t>(frames - done, static_cast<uint32_t>(tmp_.size()));
-    if (playing_) n = std::min<uint32_t>(n, static_cast<uint32_t>(std::max(1.0, toNextStep_)));
-
+    const uint32_t n = std::min<uint32_t>(frames - done, static_cast<uint32_t>(tmp_.size()));
     std::fill(tmp_.begin(), tmp_.begin() + n, 0.f);
     drums_.process(tmp_.data(), n);
     for (uint32_t i = 0; i < n; ++i) out[done + i] += tmp_[i] * drumVol_;
@@ -337,8 +337,6 @@ void Rhythm::process(float *out, uint32_t frames) {
 
     chords_->process(tmp_.data(), n);
     for (uint32_t i = 0; i < n; ++i) out[done + i] += tmp_[i] * chordVol_ * 0.6f;
-
-    if (playing_) toNextStep_ -= n;
     done += n;
   }
 }
