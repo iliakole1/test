@@ -135,8 +135,10 @@ fun RubberButton(
     val shape = RoundedCornerShape(corner)
     Box(modifier.padding(bottom = depth).alpha(if (enabled) 1f else 0.4f)) {
         Box(Modifier.matchParentSize().offset(y = depth).clip(shape).background(shadow))
+        // The face sizes the button: it fills a fixed size, or wraps its
+        // content when the parent leaves a dimension open (a scrolling row).
         Box(
-            Modifier.matchParentSize().offset(y = if (pressed) depth - 1.dp else 0.dp).clip(shape).background(color)
+            Modifier.fillMaxSize().offset(y = if (pressed) depth - 1.dp else 0.dp).clip(shape).background(color)
                 .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
