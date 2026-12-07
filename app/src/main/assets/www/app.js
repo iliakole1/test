@@ -109,7 +109,7 @@
     var w = window.innerWidth, h = window.innerHeight;
     if (w !== lastW) { lastW = w; fullH = h; } else if (!typing()) fullH = h;
     var m = w >= 560 ? 'spread' : 'single';
-    var avail = fullH - BAR;
+    var avail = fullH - BAR - cutTop();
     if (m === 'spread') {
       PW = Math.floor(w / 2) - 12;
       PH = avail - 22;
@@ -124,6 +124,16 @@
     book.style.height = PH + 'px';
     return m;
   }
+  function cutTop() { return parseFloat(getComputedStyle(document.getElementById('bar')).paddingTop) - 6 || 0; }
+  /** Called by the Android shell with the camera cutout's safe insets, in CSS pixels. */
+  var lastCut = -1;
+  window.notebookInsets = function (top) {
+    top = Math.max(0, Math.round(top || 0));
+    if (top === lastCut) return;
+    lastCut = top;
+    root.style.setProperty('--cut-top', top + 'px');
+    if (mode && !busy && !typing()) relayout(false);
+  };
   function typing() { var a = document.activeElement; return !!(a && a.classList && a.classList.contains('txt')); }
 
   function applyHand() {
@@ -194,11 +204,13 @@
         t.dataset.i = ref.i;
       }
       el.appendChild(t);
-      var cv = document.createElement('canvas');
-      cv.className = 'ink';
-      cv.width = Math.round(PW * dpr); cv.height = Math.round(PH * dpr);
-      el.appendChild(cv);
-      drawAll(cv, sd.k);
+      if (live || sd.k.length) {
+        var cv = document.createElement('canvas');
+        cv.className = 'ink';
+        cv.width = Math.round(PW * dpr); cv.height = Math.round(PH * dpr);
+        el.appendChild(cv);
+        drawAll(cv, sd.k);
+      }
       var fo = div('folio'); fo.textContent = String(ref.i + 1); el.appendChild(fo);
     }
     return el;

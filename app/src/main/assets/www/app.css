@@ -24,6 +24,7 @@
   --tex-leather: url(textures/leather.jpg);
   --cover: #5a2a1a;
   --bar: 50px;
+  --cut: max(env(safe-area-inset-top, 0px), var(--cut-top, 0px));
   -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box; }
@@ -47,7 +48,8 @@ button { font: inherit; color: inherit; }
 
 /* ---------- toolbar: a stitched leather strip, split around the crease ---------- */
 #bar {
-  position: absolute; left: 0; right: 0; top: 0; height: var(--bar);
+  position: absolute; left: 0; right: 0; top: 0; height: calc(var(--bar) + var(--cut));
+  padding-top: calc(6px + var(--cut)) !important;
   display: flex; justify-content: space-between; align-items: center; gap: 24px;
   padding: 6px 10px;
   background: radial-gradient(ellipse at 30% 0%, rgba(255, 220, 170, .1), transparent 60%), linear-gradient(180deg, var(--leather), var(--leather-dark));
@@ -55,7 +57,7 @@ button { font: inherit; color: inherit; }
   z-index: 20;
   transition: transform .35s ease;
 }
-#bar::after { content: ''; position: absolute; inset: 4px 6px; border: 1px dashed var(--stitch); border-radius: 4px; pointer-events: none; }
+#bar::after { content: ''; position: absolute; inset: calc(4px + var(--cut)) 6px 4px; border: 1px dashed var(--stitch); border-radius: 4px; pointer-events: none; }
 .closed #bar .half > :not([data-act="menu"]) { visibility: hidden; }
 .half { display: flex; align-items: center; gap: 6px; min-width: 0; position: relative; z-index: 1; }
 .spread .half { width: calc(50% - 14px); }
@@ -90,7 +92,7 @@ button { font: inherit; color: inherit; }
 .single .pots .pot:nth-child(n+4) { display: none; }
 
 /* ---------- the book ---------- */
-#stage { position: absolute; left: 0; right: 0; top: var(--bar); bottom: 0; }
+#stage { position: absolute; left: 0; right: 0; top: calc(var(--bar) + var(--cut)); bottom: 0; }
 #book { position: absolute; }
 /* the boards behind the page block: leather, a little larger than the pages */
 #book::before {
@@ -114,7 +116,6 @@ button { font: inherit; color: inherit; }
   background: var(--tex-paper), radial-gradient(ellipse at 50% 42%, #f4e6c6 0%, #e6d3a6 60%, #cfb483 100%);
   background-size: 320px 320px, 100% 100%; background-blend-mode: hard-light, normal;
   box-shadow: inset 0 0 calc(var(--u) * 7) rgba(110, 65, 15, .38);
-  filter: url(#rough);
 }
 /* the gutter: shade toward the spine, and a faint highlight on the outer edge */
 .pg::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 4; }
@@ -185,6 +186,10 @@ button { font: inherit; color: inherit; }
 .flip .flapwrap { position: absolute; inset: 0; filter: drop-shadow(0 0 10px rgba(30, 15, 0, .45)); }
 .flip .flap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; overflow: hidden; }
 .flip .flap .pg, .flip .clip .pg { left: 0 !important; }
+/* Each page in a turn is drawn once into its own layer; the moving clip only masks it.
+   Without this the phone repaints whole pages every frame and shows unpainted tiles. */
+.flip .pg { will-change: transform; backface-visibility: hidden; }
+.flip .pg .txt { overflow: hidden; }
 .flip .mir { transform: scaleX(-1); }
 .flip .shade { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .flip .shade.onflap { background: linear-gradient(180deg, rgba(70, 35, 5, .38) 0, rgba(70, 35, 5, .08) 18px, rgba(255, 250, 235, .22) 24%, rgba(70, 35, 5, .16) 78%); z-index: 6; }
@@ -220,7 +225,7 @@ button { font: inherit; color: inherit; }
 #menu { position: fixed; inset: 0; z-index: 40; background: rgba(10, 6, 3, .55); display: flex; justify-content: flex-end; }
 #menu[hidden], #mapper[hidden] { display: none; }
 #menu .sheet {
-  width: min(420px, 100%); height: 100%; overflow-y: auto; padding: 16px 18px 30px;
+  width: min(420px, 100%); height: 100%; overflow-y: auto; padding: calc(16px + var(--cut)) 18px 30px;
   background: radial-gradient(ellipse at 30% 0%, rgba(255, 220, 170, .08), transparent 60%), linear-gradient(180deg, #33200f, #1f130a);
   box-shadow: -10px 0 30px rgba(0, 0, 0, .5); user-select: none; touch-action: pan-y;
 }
@@ -243,7 +248,7 @@ button { font: inherit; color: inherit; }
 
 /* ---------- map editor ---------- */
 #mapper { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #0a1017; }
-.mbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: linear-gradient(180deg, var(--leather), var(--leather-dark)); }
+.mbar { display: flex; align-items: center; gap: 8px; padding: calc(8px + var(--cut)) 10px 8px; background: linear-gradient(180deg, var(--leather), var(--leather-dark)); }
 .mbar h2 { flex: 1; margin: 0; font-family: 'IM Fell English SC', serif; font-weight: normal; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #mapnote { font-size: 13px; font-style: italic; opacity: .8; }
 #mapframe { flex: 1; border: 0; width: 100%; background: #e7ecef; }

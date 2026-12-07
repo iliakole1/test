@@ -77,12 +77,6 @@
   <iframe id="mapframe" title="Map editor"></iframe>
 </div>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <filter id="rough" x="-2%" y="-2%" width="104%" height="104%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="11" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/>
-  </filter>
-</svg>
 <script src="app.js"></script>
 </body>
 </html>

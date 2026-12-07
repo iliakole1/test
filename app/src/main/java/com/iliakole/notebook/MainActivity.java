@@ -5,7 +5,9 @@ import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.DisplayCutout;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.WebResourceRequest;
@@ -50,11 +52,33 @@ public class MainActivity extends Activity {
                 if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
                 return asset("www" + path);
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                sendInsets();
+            }
         });
         setContentView(web);
+        // Draw into the camera cutout's strip, and tell the page how tall the
+        // cutout is so the toolbar can sit below the camera hole.
+        getWindow().getAttributes().layoutInDisplayCutoutMode =
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        web.setOnApplyWindowInsetsListener((v, insets) -> {
+            DisplayCutout c = insets.getDisplayCutout();
+            float d = getResources().getDisplayMetrics().density;
+            cutTop = c == null ? 0 : c.getSafeInsetTop() / d;
+            sendInsets();
+            return insets;
+        });
         hideBars();
         if (state != null) web.restoreState(state);
         else web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    private float cutTop = 0;
+
+    private void sendInsets() {
+        web.post(() -> web.evaluateJavascript("window.notebookInsets && window.notebookInsets(" + cutTop + ")", null));
     }
 
     private WebResourceResponse asset(String path) {
