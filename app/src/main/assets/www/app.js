@@ -491,7 +491,12 @@
   function finishTurn(turn) {
     turn.cs.dead = true; cancelAnimationFrame(turn.cs.raf);
     S.at = turn.to;
+    // Lay the new pages down under the finished turn and lift the turn off
+    // only once they have painted, so nothing blinks in between.
+    var layer = turn.layer;
     render();
+    pagesEl.appendChild(layer);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { layer.remove(); }); });
     save();
   }
   function cancelTurn(turn) {
