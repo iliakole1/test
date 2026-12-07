@@ -657,7 +657,6 @@
       if (done) return; done = true;
       c.remove();
       if (left) left.style.visibility = '';
-      play('close1', 0.35);
       busy = false;
       if (mode === 'spread' && spreadOf(target) > 0) riffleTo(target);
     };
@@ -680,7 +679,7 @@
     c.style.transition = 'transform 700ms cubic-bezier(.35,.1,.3,1)';
     c.style.transform = 'rotateY(0deg)';
     var done = false;
-    var finish = function () { if (done) return; done = true; open = false; busy = false; play('close1', 0.6); render(); };
+    var finish = function () { if (done) return; done = true; open = false; busy = false; render(); };
     c.addEventListener('transitionend', finish);
     setTimeout(finish, 820);
   }
