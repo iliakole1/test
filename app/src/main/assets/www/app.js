@@ -133,6 +133,28 @@
     root.style.setProperty('--cover', S.cover);
   }
 
+  /* ---------- a torn scrap for maps ---------- */
+  function seeded(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return function () { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10000) / 10000; };
+  }
+  /** A ragged outline: small bites all round, and one deeper tear somewhere along an edge. */
+  function tornEdge(rnd) {
+    var pts = [], steps = 26, deep = Math.floor(rnd() * 4), at = 0.2 + rnd() * 0.6;
+    function jag(e, t) { var d = 0.4 + rnd() * 2.6; if (e === deep && Math.abs(t - at) < 0.08) d += 4 + rnd() * 4; return d; }
+    for (var e = 0; e < 4; e++) {
+      for (var i = 0; i < steps; i++) {
+        var t = i / steps, d = jag(e, t), q = 100 * t;
+        if (e === 0) pts.push([q, d]);
+        else if (e === 1) pts.push([100 - d, q]);
+        else if (e === 2) pts.push([100 - q, 100 - d]);
+        else pts.push([d, 100 - q]);
+      }
+    }
+    return 'polygon(' + pts.map(function (p) { return p[0].toFixed(1) + '% ' + p[1].toFixed(1) + '%'; }).join(',') + ')';
+  }
+
   /* ---------- pages ---------- */
   var mapURL = {};
   function pageEl(ref, cls, live) {
@@ -153,10 +175,14 @@
       el.dataset.i = ref.i;
       if (sd.m) {
         el.classList.add('hasmap');
-        var mp = div('map'), img = document.createElement('img');
+        var mp = div('map'), sw = div('scrapw'), sc = div('scrap'), img = document.createElement('img');
         img.alt = 'Map'; img.dataset.mid = sd.m;
         if (mapURL[sd.m]) img.src = mapURL[sd.m]; else loadMap(sd.m);
-        mp.appendChild(img); el.appendChild(mp);
+        var rnd = seeded(sd.m);
+        sw.style.setProperty('--rot', ((rnd() - 0.5) * 5).toFixed(2) + 'deg');
+        sc.style.clipPath = tornEdge(rnd);
+        var tape = div('tape'); tape.style.setProperty('--tr', ((rnd() - 0.5) * 10).toFixed(1) + 'deg');
+        sc.appendChild(img); sw.append(sc, tape); mp.appendChild(sw); el.appendChild(mp);
       }
       var t = div('txt');
       t.textContent = sd.t;
