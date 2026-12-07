@@ -134,7 +134,7 @@ button { font: inherit; color: inherit; }
   outline: none; color: var(--ink); caret-color: #6b3d14;
   background-image: linear-gradient(transparent calc(var(--u) * 7.6 - 1px), rgba(110, 70, 30, .2) 1px);
   background-size: 100% calc(var(--u) * 7.6);
-  background-position: 0 calc(var(--u) * 1.4);
+  background-position: 0 calc(var(--u) * -3.4);
   background-repeat: repeat-y;
   background-clip: content-box;
   background-origin: content-box;
