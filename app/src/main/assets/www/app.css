@@ -83,6 +83,7 @@ button { font: inherit; color: inherit; }
 .nib i { display: block; border-radius: 50%; background: var(--chrome-ink); }
 .nib[aria-pressed="true"] { border-color: #f3d27e; background: rgba(243, 210, 126, .18); }
 .single .nibs { display: none; }
+.single .tb .lbl { display: none; }
 .single #bar { gap: 6px; }
 .single .seg .tb { padding: 0 6px; font-size: 14px; }
 .single .pots .pot { width: 26px; height: 26px; }

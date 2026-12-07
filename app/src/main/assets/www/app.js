@@ -749,6 +749,7 @@
     switch (b.dataset.act) {
       case 'close': closeBook(); break;
       case 'undo': doUndo(); break;
+      case 'map': if (open) { blurText(); openMapper(S.at); } break;
       case 'menu': openMenu(); break;
     }
   });
