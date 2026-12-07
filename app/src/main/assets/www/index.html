@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Notebook</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="desk">
+  <div id="bar" role="toolbar" aria-label="Notebook tools">
+    <div class="half lefthalf">
+      <button class="tb" data-act="close" title="Close the book" aria-label="Close the book">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0zM12 5c2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="seg" role="group" aria-label="Pen">
+        <button class="tb mode" data-mode="write" aria-pressed="true">Write</button>
+        <button class="tb mode" data-mode="ink" aria-pressed="false">Ink</button>
+        <button class="tb mode" data-mode="erase" aria-pressed="false">Erase</button>
+      </div>
+      <button class="tb" data-act="undo" title="Undo ink" aria-label="Undo ink">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/></svg>
+      </button>
+    </div>
+    <div class="half righthalf">
+      <div class="pots" role="group" aria-label="Ink colour"></div>
+      <div class="nibs" role="group" aria-label="Nib"></div>
+      <button class="tb" data-act="menu" title="More" aria-label="More" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="stage">
+    <div id="book">
+      <div id="pages"></div>
+    </div>
+  </div>
+  <p id="hint" aria-live="polite"></p>
+</div>
+
+<div id="menu" role="dialog" aria-modal="true" aria-label="Notebook settings" hidden>
+  <div class="sheet">
+    <div class="mhead"><h2>The notebook</h2><button class="tb" data-act="menuclose" aria-label="Close">✕</button></div>
+    <section>
+      <h3>This page</h3>
+      <div class="row" id="maprow"></div>
+    </section>
+    <section>
+      <h3>Hand</h3>
+      <div class="hands" id="hands"></div>
+    </section>
+    <section>
+      <h3>Cover</h3>
+      <label>Title <input id="ctitle" type="text" maxlength="40"></label>
+      <label>Below the title <input id="csub" type="text" maxlength="50"></label>
+      <div class="swatches" id="swatches" role="group" aria-label="Leather colour"></div>
+    </section>
+    <section>
+      <h3>Sound</h3>
+      <div class="row"><button class="tb wide" data-act="sound" id="soundbtn"></button></div>
+    </section>
+    <p class="fine">Fonts: SIL Open Font License (Cedarville Cursive, La Belle Aurore, Caveat, Kalam, Dawning of a New Day, IM Fell). Paper and leather textures and page sounds from DnD-tools.</p>
+  </div>
+</div>
+
+<div id="mapper" role="dialog" aria-modal="true" aria-label="Map editor" hidden>
+  <div class="mbar">
+    <h2>Map for this page</h2>
+    <span id="mapnote" aria-live="polite"></span>
+    <button class="tb primary" data-act="mapsave">Put it on the page</button>
+    <button class="tb" data-act="mapclose">Close</button>
+  </div>
+  <iframe id="mapframe" title="Map editor"></iframe>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="rough" x="-2%" y="-2%" width="104%" height="104%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="11" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- Marbled endpaper: combed noise, swirled, cut into fine bands of slate, ochre and cream. -->
+  <filter id="m" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.022" numOctaves="2" seed="5" stitchTiles="stitch" result="n"/>
+    <feTurbulence type="turbulence" baseFrequency="0.02" numOctaves="2" seed="9" stitchTiles="stitch" result="w"/>
+    <feDisplacementMap in="n" in2="w" scale="38" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feColorMatrix in="d" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="g"/>
+    <feComponentTransfer in="g">
+      <feFuncR type="discrete" tableValues="0.90 0.78 0.42 0.88 0.70 0.93 0.47 0.82 0.90 0.62 0.92 0.40 0.86"/>
+      <feFuncG type="discrete" tableValues="0.84 0.62 0.48 0.82 0.52 0.88 0.54 0.66 0.84 0.44 0.86 0.47 0.80"/>
+      <feFuncB type="discrete" tableValues="0.70 0.40 0.56 0.68 0.32 0.74 0.62 0.44 0.70 0.28 0.72 0.55 0.66"/>
+    </feComponentTransfer>
+  </filter>
+  <rect width="360" height="360" filter="url(#m)"/>
+</svg>
