@@ -181,8 +181,7 @@
         var rnd = seeded(sd.m);
         sw.style.setProperty('--rot', ((rnd() - 0.5) * 5).toFixed(2) + 'deg');
         sc.style.clipPath = tornEdge(rnd);
-        var tape = div('tape'); tape.style.setProperty('--tr', ((rnd() - 0.5) * 10).toFixed(1) + 'deg');
-        sc.appendChild(img); sw.append(sc, tape); mp.appendChild(sw); el.appendChild(mp);
+        sc.appendChild(img); sw.appendChild(sc); mp.appendChild(sw); el.appendChild(mp);
       }
       var t = div('txt');
       t.textContent = sd.t;
