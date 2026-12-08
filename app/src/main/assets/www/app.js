@@ -295,7 +295,7 @@
       pagesEl.append(L, R);
       // the block of pages under each side thickens as the book is read
       var frac = k / Math.max(1, S.leaves.length);
-      pagesEl.style.setProperty('--le', Math.round(2 + frac * 7) + 'px');
+      pagesEl.style.setProperty('--le', k === 0 ? '0px' : Math.round(2 + frac * 7) + 'px');
       pagesEl.style.setProperty('--re', Math.round(2 + (1 - frac) * 7) + 'px');
       addEars(true, true);
     } else {

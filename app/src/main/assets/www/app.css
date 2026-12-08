@@ -58,7 +58,13 @@ button { font: inherit; color: inherit; }
   transition: transform .35s ease;
 }
 #bar::after { content: ''; position: absolute; inset: calc(4px + var(--cut)) 6px 4px; border: 1px dashed var(--stitch); border-radius: 4px; pointer-events: none; }
-.closed #bar .half > :not([data-act="menu"]) { visibility: hidden; }
+/* The tools slide down and fade in as the book opens, one after another. */
+#bar .half > * { transition: opacity .35s ease, transform .4s cubic-bezier(.2, .8, .3, 1); }
+.closed #bar .half > :not([data-act="menu"]) { opacity: 0; transform: translateY(-10px); pointer-events: none; transition-duration: .2s; transition-delay: 0s !important; }
+#bar .half > :nth-child(2) { transition-delay: .04s; } #bar .half > :nth-child(3) { transition-delay: .08s; }
+#bar .half > :nth-child(4) { transition-delay: .12s; } #bar .half > :nth-child(5) { transition-delay: .16s; }
+#bar .half > :nth-child(6) { transition-delay: .2s; }
+@media (prefers-reduced-motion: reduce) { #bar .half > * { transition: opacity .2s; transform: none !important; } }
 .half { display: flex; align-items: center; gap: 6px; min-width: 0; position: relative; z-index: 1; }
 .spread .half { width: calc(50% - 14px); }
 .spread .righthalf { justify-content: flex-end; }
@@ -110,7 +116,8 @@ button { font: inherit; color: inherit; }
 /* page edges: the block of paper under the open pages */
 #pages { position: absolute; inset: 0; }
 #pages::before, #pages::after { content: ''; position: absolute; top: 2px; bottom: 2px; width: 5px; background: repeating-linear-gradient(90deg, #efe0bd 0 1px, #c4ad80 1px 2px); }
-#pages::before { left: calc(var(--le, 3px) * -1 + 1px); width: var(--le, 3px); border-radius: 3px 0 0 3px; }
+#pages::before { left: calc(var(--le, 3px) * -1 + 1px); width: var(--le, 3px);
+  /* hidden at the first spread: only the cover's inside is on the left */ border-radius: 3px 0 0 3px; }
 #pages::after { right: calc(var(--re, 6px) * -1 + 1px); width: var(--re, 6px); border-radius: 0 3px 3px 0; }
 .closed #pages::before, .closed #pages::after, .single #pages::before { display: none; }
 
