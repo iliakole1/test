@@ -18,7 +18,7 @@
         <button class="tb mode" data-mode="ink" aria-pressed="false">Ink</button>
         <button class="tb mode" data-mode="erase" aria-pressed="false">Erase</button>
       </div>
-      <button class="tb" data-act="map" title="Draw a map on this page" aria-label="Draw a map on this page">
+      <button class="tb" data-act="map" title="Draw a map on this page, or change or remove the one here" aria-label="Map">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
         <span class="lbl">Map</span>
       </button>
@@ -71,6 +71,7 @@
   <div class="mbar">
     <h2>Map for this page</h2>
     <span id="mapnote" aria-live="polite"></span>
+    <button class="tb" data-act="mapremove" id="mapremove" hidden>Take it off the page</button>
     <button class="tb primary" data-act="mapsave">Put it on the page</button>
     <button class="tb" data-act="mapclose">Close</button>
   </div>

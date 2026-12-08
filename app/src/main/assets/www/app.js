@@ -788,7 +788,7 @@
     switch (b.dataset.act) {
       case 'close': closeBook(); break;
       case 'undo': doUndo(); break;
-      case 'map': if (open) { blurText(); openMapper(S.at); } break;
+      case 'map': if (open) { blurText(); openMapper(mapPage()); } break;
       case 'menu': openMenu(); break;
     }
   });
@@ -861,8 +861,17 @@
     });
   }
   var mapFor = -1, mapWait = {};
+  /** The page the Map button works on: a page on the open spread that already has a map, else the page last touched. */
+  function mapPage() {
+    if (mode !== 'spread') return S.at;
+    var k = spreadOf(S.at), cands = [2 * k - 1, 2 * k].filter(function (i) { return i >= 0 && side(i) && side(i).m; });
+    if (cands.indexOf(S.at) >= 0 || !cands.length) return S.at;
+    return cands[0];
+  }
   function openMapper(i) {
     mapFor = i;
+    var sd = side(i), rm = $('#mapremove');
+    rm.hidden = !(sd && sd.m); rm.textContent = 'Take it off the page'; rm.dataset.armed = '';
     $('#mapnote').textContent = 'Opening the editor…';
     $('#mapper').hidden = false;
     $('#mapframe').src = 'map-editor.html?embed=1';
@@ -901,6 +910,13 @@
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'mapsave') saveMap();
     if (b.dataset.act === 'mapclose') closeMapper();
+    if (b.dataset.act === 'mapremove') {
+      // two taps, so a stray touch doesn't throw the map away
+      if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to remove it'; return; }
+      var sd = side(mapFor);
+      if (sd) { sd.m = null; save(); }
+      closeMapper(); render();
+    }
   });
 
   /* ---------- Android back button ---------- */
