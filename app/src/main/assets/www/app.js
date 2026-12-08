@@ -141,6 +141,26 @@
     pagesEl.style.setProperty('--hand', h.f);
     pagesEl.style.setProperty('--fs', h.s);
     root.style.setProperty('--cover', S.cover);
+    measureRule();
+  }
+  /**
+   * Where the ruled line goes: just under the baseline of the chosen hand.
+   * Fonts sit differently in their line, so measure rather than guess.
+   */
+  function measureRule() {
+    if (!PW) return;
+    var u = PW / 100, probe = div('pg');
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;height:' + Math.round(u * 20) + 'px;width:' + PW + 'px';
+    probe.style.setProperty('--u', u + 'px');
+    var t = div('txt');
+    t.style.padding = '0'; t.style.backgroundImage = 'none';
+    t.innerHTML = 'Hg<span style="display:inline-block;width:1px;height:0;vertical-align:baseline"></span>';
+    probe.appendChild(t); pagesEl.appendChild(probe);
+    var base = t.querySelector('span').offsetTop, fs = parseFloat(getComputedStyle(t).fontSize) || u * 4.5;
+    probe.remove();
+    // the line is drawn at the bottom of each line-height tile
+    var off = base + fs * 0.04 - u * 7.6 + 1;
+    pagesEl.style.setProperty('--rule-off', off.toFixed(1) + 'px');
   }
 
   /* ---------- a torn scrap for maps ---------- */
@@ -440,6 +460,10 @@
       place(flapShade, M, toward ? ang : ang + Math.PI);
       place(underShade, M, toward ? ang : ang + Math.PI);
       place(curShade, M, toward ? ang + Math.PI : ang);
+      // Shadows are strongest mid-turn and fade to nothing as the leaf lies flat.
+      var tt = Math.min(1, Math.abs(P.x - C.x) / (2 * W)), o = Math.min(1, Math.sin(Math.PI * tt) * 1.6);
+      underShade.style.opacity = curShade.style.opacity = flapShade.style.opacity = o.toFixed(3);
+      flapWrap.style.filter = 'drop-shadow(0 0 10px rgba(30,15,0,' + (0.45 * o).toFixed(3) + '))';
     };
     cs.setP(C);
     return cs;
@@ -661,6 +685,7 @@
     pagesEl.style.perspective = (PW * 5) + 'px';
     var left = pagesEl.querySelector('.pg.l');
     if (left) left.style.visibility = 'hidden';
+    desk.classList.add('cover-moving');
     var c = coverEl();
     c.style.transform = 'rotateY(' + (fromAngle || 0) + 'deg)';
     pagesEl.appendChild(c);
@@ -674,6 +699,7 @@
       if (done) return; done = true;
       c.remove();
       if (left) left.style.visibility = '';
+      desk.classList.remove('cover-moving');
       busy = false;
       if (mode === 'spread' && spreadOf(target) > 0) riffleTo(target);
     };
@@ -692,11 +718,12 @@
     c.style.transform = 'rotateY(-180deg)';
     pagesEl.appendChild(c);
     var left = pagesEl.querySelector('.pg.l'); if (left) left.style.visibility = 'hidden';
+    desk.classList.add('cover-moving');
     void c.offsetWidth;
     c.style.transition = 'transform 700ms cubic-bezier(.35,.1,.3,1)';
     c.style.transform = 'rotateY(0deg)';
     var done = false;
-    var finish = function () { if (done) return; done = true; open = false; busy = false; render(); };
+    var finish = function () { if (done) return; done = true; open = false; busy = false; desk.classList.remove('cover-moving'); render(); };
     c.addEventListener('transitionend', finish);
     setTimeout(finish, 820);
   }
