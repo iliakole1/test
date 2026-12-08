@@ -567,7 +567,8 @@
     [cur, under, flapPage].forEach(function (p) { p.style.left = '0px'; });
     layer.appendChild(wrap);
     pagesEl.appendChild(layer);
-    pagesEl.querySelectorAll('.live').forEach(function (p) { p.style.visibility = 'hidden'; });
+    // The real pages stay underneath: if the phone is late painting part of
+    // the turn, the same paper shows through instead of the cover behind it.
     pagesEl.classList.add('turning');
     var cs = buildCurl(wrap, W, H, cy, cur, under, flapPage);
     var turn = { cs: cs, layer: layer, to: to, dir: dir, single: mode === 'single' };
