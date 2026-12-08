@@ -39,7 +39,7 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function blankSide() { return { t: '', k: [], m: null }; }
   function blankLeaf() { return { id: uid(), f: blankSide(), b: blankSide() }; }
-  function emptySide(s) { return !s.t.trim() && !s.k.length && !s.m; }
+  function emptySide(s) { return !s.t.trim() && !s.k.length && !s.m && !s.p; }
   function emptyLeaf(l) { return emptySide(l.f) && emptySide(l.b); }
 
   var S = load();
@@ -203,15 +203,21 @@
     if (!ref.blank) {
       var sd = side(ref.i);
       el.dataset.i = ref.i;
-      if (sd.m) {
+      var ids = [sd.m, sd.p].filter(Boolean);
+      if (ids.length) {
+        // Maps and scanned notes lie in the book as torn scraps.
         el.classList.add('hasmap');
-        var mp = div('map'), sw = div('scrapw'), sc = div('scrap'), img = document.createElement('img');
-        img.alt = 'Map'; img.dataset.mid = sd.m;
-        if (mapURL[sd.m]) img.src = mapURL[sd.m]; else loadMap(sd.m);
-        var rnd = seeded(sd.m);
-        sw.style.setProperty('--rot', ((rnd() - 0.5) * 5).toFixed(2) + 'deg');
-        sc.style.clipPath = tornEdge(rnd);
-        sc.appendChild(img); sw.appendChild(sc); mp.appendChild(sw); el.appendChild(mp);
+        var mp = div('map' + (ids.length > 1 ? ' two' : ''));
+        ids.forEach(function (id) {
+          var sw = div('scrapw'), sc = div('scrap'), img = document.createElement('img');
+          img.alt = id === sd.m ? 'Map' : 'Scanned note'; img.dataset.mid = id;
+          if (mapURL[id]) img.src = mapURL[id]; else loadMap(id);
+          var rnd = seeded(id);
+          sw.style.setProperty('--rot', ((rnd() - 0.5) * 5).toFixed(2) + 'deg');
+          sc.style.clipPath = tornEdge(rnd);
+          sc.appendChild(img); sw.appendChild(sc); mp.appendChild(sw);
+        });
+        el.appendChild(mp);
       }
       var t = div('txt');
       t.textContent = sd.t;
@@ -789,6 +795,7 @@
       case 'close': closeBook(); break;
       case 'undo': doUndo(); break;
       case 'map': if (open) { blurText(); openMapper(mapPage()); } break;
+      case 'scan': startScan(); break;
       case 'menu': openMenu(); break;
     }
   });
@@ -819,7 +826,10 @@
     var sd = open ? side(S.at) : null;
     $('#maprow').innerHTML = !open ? '<p class="fine" style="margin:0">Open the book to put a map on a page.</p>' :
       '<button class="tb wide" data-act="map">' + (sd && sd.m ? 'Edit the map on page ' : 'Draw a map on page ') + (S.at + 1) + '</button>' +
-      (sd && sd.m ? '<button class="tb wide" data-act="unmap">Take the map off page ' + (S.at + 1) + '</button>' : '');
+      (sd && sd.m ? '<button class="tb wide" data-act="unmap">Take the map off page ' + (S.at + 1) + '</button>' : '') +
+      '<button class="tb wide" data-act="scan">Scan a note onto page ' + (S.at + 1) + '</button>' +
+      (sd && sd.p ? '<button class="tb wide" data-act="unscan">Take the scan off page ' + (S.at + 1) + '</button>' : '');
+    $('#find').value = lastFind; showResults();
     m.hidden = false;
   }
   $('#menu').addEventListener('click', function (e) {
@@ -832,8 +842,101 @@
       case 'sound': S.sound = !S.sound; save(); openMenu(); break;
       case 'map': $('#menu').hidden = true; openMapper(S.at); break;
       case 'unmap': var sd = side(S.at); if (sd) { sd.m = null; save(); render(); } $('#menu').hidden = true; break;
+      case 'scan': $('#menu').hidden = true; startScan(); break;
+      case 'unscan': var sp = side(S.at); if (sp) { sp.p = null; sp.pt = ''; save(); render(); } $('#menu').hidden = true; break;
+      case 'goto': $('#menu').hidden = true; goTo(+b.dataset.i); break;
     }
   });
+
+  /* ---------- find ---------- */
+  var lastFind = '';
+  function fold(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function snippet(text, q) {
+    var f = fold(text), at = f.indexOf(q);
+    if (at < 0) return null;
+    var a = Math.max(0, at - 40), b = Math.min(text.length, at + q.length + 60);
+    return (a > 0 ? '…' : '') + esc(text.slice(a, at)) + '<mark>' + esc(text.slice(at, at + q.length)) + '</mark>' + esc(text.slice(at + q.length, b)) + (b < text.length ? '…' : '');
+  }
+  function showResults() {
+    var q = fold(lastFind.trim()), out = [];
+    if (q.length >= 2) {
+      for (var i = 0; i < S.leaves.length * 2; i++) {
+        var sd = side(i); if (!sd) continue;
+        var a = snippet(sd.t.replace(/\s+/g, ' '), q), b = sd.pt ? snippet(sd.pt.replace(/\s+/g, ' '), q) : null;
+        if (a) out.push('<button class="result" data-act="goto" data-i="' + i + '"><b>p. ' + (i + 1) + '</b>' + a + '</button>');
+        if (b) out.push('<button class="result" data-act="goto" data-i="' + i + '"><b>p. ' + (i + 1) + '</b>' + b + '<small>in the scanned note</small></button>');
+        if (out.length > 40) break;
+      }
+      if (!out.length) out.push('<p class="fine" style="margin:4px 0">Not found in the notebook.</p>');
+    }
+    $('#results').innerHTML = out.join('');
+  }
+  $('#find').addEventListener('input', function (e) { lastFind = e.target.value; showResults(); });
+  /** Opens the book at page i, turning there if it is close by. */
+  function goTo(i) {
+    ensureSide(i);
+    if (!open) { S.last = i; openBook(0); return; }
+    var near = mode === 'spread' ? Math.abs(spreadOf(i) - spreadOf(S.at)) === 1 : Math.abs(i - S.at) === 1;
+    if (near) { turnPage(i > S.at ? 1 : -1, null, null); setTimeout(function () { S.at = i; save(); }, 900); return; }
+    S.at = i; render(); save();
+  }
+
+  /* ---------- scanning handwritten notes ---------- */
+  // The photo goes on the page as a scrap. On the phone, the Android shell also
+  // reads the words with on-device text recognition (ML Kit) and hands them to
+  // notebookOcr; they are kept with the page, unseen, so Find can search them.
+  var scanFor = -1, scanId = null, ocrEarly = null;
+  function startScan() {
+    if (!open) { hint('Open the book first.', 1600); return; }
+    blurText();
+    scanFor = S.at; scanId = null; ocrEarly = null;
+    var inp = $('#scanin'); inp.value = ''; inp.click();
+  }
+  $('#scanin').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f || scanFor < 0) return;
+    var i = scanFor;
+    hint('Laying the note into the book…');
+    shrink(f, 1800).then(function (blob) {
+      var sd = side(i), id = uid();
+      return mapPut(id, { blob: blob, kind: 'scan' }).then(function () {
+        if (sd.p && mapURL[sd.p]) { URL.revokeObjectURL(mapURL[sd.p]); }
+        mapURL[id] = URL.createObjectURL(blob);
+        sd.p = id; sd.pt = ''; scanId = id; S.last = i;
+        if (ocrEarly != null) applyOcr(ocrEarly);
+        save(); render();
+        if (!window.NotebookAndroid && ocrEarly == null) hint('Note added. (Reading the words only works in the phone app.)', 2600);
+      });
+    }).catch(function () { hint('Could not read that picture.', 2000); });
+  });
+  window.notebookOcr = function (text) {
+    if (scanFor < 0) return;
+    if (!scanId) { ocrEarly = text || ''; return; }
+    applyOcr(text || '');
+    save();
+  };
+  function applyOcr(text) {
+    var sd = side(scanFor); if (!sd || sd.p !== scanId) return;
+    sd.pt = (text || '').trim();
+    var n = sd.pt ? sd.pt.split(/\s+/).length : 0;
+    hint(n ? 'Note added. ' + n + ' words read; Find can search them.' : 'Note added. No words could be read from it.', 2600);
+  }
+  /** Downscale a photo so the notebook stays small. */
+  function shrink(file, max) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? res(b) : rej(new Error('encode')); }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('decode')); };
+      img.src = url;
+    });
+  }
   $('#ctitle').addEventListener('input', function (e) { S.title = e.target.value; save(); if (!open) render(); });
   $('#csub').addEventListener('input', function (e) { S.sub = e.target.value; save(); if (!open) render(); });
 

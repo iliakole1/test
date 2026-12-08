@@ -1,5 +1,6 @@
-// A WebView shell in plain Java: no Kotlin, no libraries. The notebook itself
-// is the web app in src/main/assets/www.
+// A WebView shell in plain Java. The notebook itself is the web app in
+// src/main/assets/www. Libraries: FileProvider (camera photos) and ML Kit's
+// on-device text recognition (reading scanned notes, offline).
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -30,4 +31,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation("androidx.core:core:1.13.1")
+    // The bundled model: works offline, no Play Services download.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

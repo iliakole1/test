@@ -1,6 +1,20 @@
 package com.iliakole.notebook;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.provider.MediaStore;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+
+import androidx.core.content.FileProvider;
+
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+
+import org.json.JSONObject;
+
+import java.io.File;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -58,6 +72,16 @@ public class MainActivity extends Activity {
                 sendInsets();
             }
         });
+        // "Scan a note": the page's file input opens the camera (or the gallery).
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                openPicker();
+                return true;
+            }
+        });
         setContentView(web);
         // Draw into the camera cutout's strip, and tell the page how tall the
         // cutout is so the toolbar can sit below the camera hole.
@@ -76,9 +100,71 @@ public class MainActivity extends Activity {
     }
 
     private float cutTop = 0;
+    private static final int PICK = 7;
+    private ValueCallback<Uri[]> fileCb;
+    private Uri camUri;
+
+    private void openPicker() {
+        Intent get = new Intent(Intent.ACTION_GET_CONTENT);
+        get.addCategory(Intent.CATEGORY_OPENABLE);
+        get.setType("image/*");
+        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        camUri = null;
+        try {
+            File dir = new File(getCacheDir(), "scans");
+            dir.mkdirs();
+            File f = new File(dir, "note-" + System.currentTimeMillis() + ".jpg");
+            camUri = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
+            cam.putExtra(MediaStore.EXTRA_OUTPUT, camUri);
+            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception e) {
+            cam = null;
+        }
+        Intent chooser = Intent.createChooser(get, "Scan a note");
+        if (cam != null) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { cam });
+        try {
+            startActivityForResult(chooser, PICK);
+        } catch (Exception e) {
+            if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK) return;
+        Uri u = null;
+        if (res == RESULT_OK) {
+            if (data != null && data.getData() != null) u = data.getData();
+            else if (camUri != null) u = camUri;
+        }
+        if (fileCb != null) {
+            fileCb.onReceiveValue(u != null ? new Uri[] { u } : null);
+            fileCb = null;
+        }
+        if (u != null) readWords(u);
+    }
+
+    /** Reads the words in the photo on the phone itself (ML Kit, offline). */
+    private void readWords(Uri u) {
+        try {
+            InputImage img = InputImage.fromFilePath(this, u);
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                .process(img)
+                .addOnSuccessListener(t -> sendWords(t.getText()))
+                .addOnFailureListener(e -> sendWords(""));
+        } catch (Exception e) {
+            sendWords("");
+        }
+    }
+
+    private void sendWords(String s) {
+        String js = "window.notebookOcr && window.notebookOcr(" + JSONObject.quote(s == null ? "" : s) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
 
     private void sendInsets() {
-        web.post(() -> web.evaluateJavascript("window.notebookInsets && window.notebookInsets(" + cutTop + ")", null));
+        web.post(() -> web.evaluateJavascript("window.NotebookAndroid = true; window.notebookInsets && window.notebookInsets(" + cutTop + ")", null));
     }
 
     private WebResourceResponse asset(String path) {
