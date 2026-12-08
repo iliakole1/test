@@ -117,6 +117,7 @@ button { font: inherit; color: inherit; }
 .pg { position: absolute; top: 0; overflow: hidden; color: var(--ink); contain: layout paint; }
 .pg .paper {
   position: absolute; inset: -3px;
+  /* replaced by one pre-drawn image (--paper-img) once it is made: far cheaper to paint */
   background: var(--tex-paper), radial-gradient(ellipse at 50% 42%, #f4e6c6 0%, #e6d3a6 60%, #cfb483 100%);
   background-size: 320px 320px, 100% 100%; background-blend-mode: hard-light, normal;
   box-shadow: inset 0 0 calc(var(--u) * 7) rgba(110, 65, 15, .38);
@@ -158,6 +159,7 @@ button { font: inherit; color: inherit; }
 .pg.l .folio { left: calc(var(--u) * 7); }
 
 /* inside of the front board: marbled endpaper on leather */
+.pg .paper.baked { background: var(--paper-img) 0 0 / 100% 100% no-repeat; box-shadow: none; }
 .pg.endpaper .paper { inset: 0; filter: none; background: var(--tex-leather), linear-gradient(var(--cover), var(--cover)); background-size: 230px 230px, 100% 100%; background-blend-mode: hard-light, normal; }
 .pg.endpaper .ep {
   position: absolute; inset: calc(var(--u) * 4); border-radius: 2px; z-index: 1;
@@ -174,8 +176,15 @@ button { font: inherit; color: inherit; }
 .ear.b { bottom: 0; } .ear.t { top: 0; }
 .ear.next { right: 0; } .ear.prev { left: 0; }
 .ear.b::before, .ear.b::after { content: ''; position: absolute; bottom: 0; width: 34px; height: 34px; }
-.ear.next.b::before, .ear.next.b::after { right: 0; }
-.ear.prev.b::before, .ear.prev.b::after { left: 0; }
+.ear.next.b::before, .ear.next.b::after { right: 0; transform-origin: 100% 100%; }
+.ear.prev.b::before, .ear.prev.b::after { left: 0; transform-origin: 0 100%; }
+/* The corner curls up out of the page, overshoots a touch, and settles. */
+.ear.b::before, .ear.b::after { animation: earcurl .55s cubic-bezier(.25, 1.5, .45, 1) .18s both; }
+.ear.b::before { animation-name: earcurlback; }
+.turning .ear::before, .turning .ear::after { visibility: hidden; }
+@keyframes earcurl { 0% { transform: scale(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1); } }
+@keyframes earcurlback { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ear.b::before, .ear.b::after { animation: none; } }
 .ear.next.b::before { background: linear-gradient(135deg, transparent 50%, #b9996a 50%, #d4bb8c 75%); }
 .ear.next.b::after { background: linear-gradient(135deg, #fbf3df 0%, #ecdcb6 40%, #d9c18f 49.5%, transparent 50%); filter: drop-shadow(-2px -2px 3px rgba(60, 30, 0, .3)); }
 .ear.prev.b::before { background: linear-gradient(225deg, transparent 50%, #b9996a 50%, #d4bb8c 75%); }
@@ -187,7 +196,7 @@ button { font: inherit; color: inherit; }
 .flip { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
 .flip .wrap { position: absolute; top: 0; }
 .flip .clip { position: absolute; inset: 0; overflow: hidden; }
-.flip .flapwrap { position: absolute; inset: 0; filter: drop-shadow(0 0 10px rgba(30, 15, 0, .45)); }
+.flip .flapwrap { position: absolute; inset: 0; }
 .flip .flap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; overflow: hidden; }
 .flip .flap .pg, .flip .clip .pg { left: 0 !important; }
 /* Each page in a turn is drawn once into its own layer; the moving clip only masks it.
@@ -196,9 +205,9 @@ button { font: inherit; color: inherit; }
 .flip .pg .txt { overflow: hidden; }
 .flip .mir { transform: scaleX(-1); }
 .flip .shade { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
-.flip .shade.onflap { background: linear-gradient(180deg, rgba(70, 35, 5, .38) 0, rgba(70, 35, 5, .08) 18px, rgba(255, 250, 235, .22) 24%, rgba(70, 35, 5, .16) 78%); z-index: 6; }
+.flip .shade.onflap { background: linear-gradient(180deg, rgba(70, 35, 5, .4) 0, rgba(70, 35, 5, .1) 16px, rgba(255, 250, 235, .24) 70px, rgba(255, 250, 235, 0) 200px); z-index: 6; }
 .flip .shade.oncur { background: linear-gradient(180deg, rgba(50, 25, 0, .28) 0, rgba(50, 25, 0, .08) 30px, rgba(50, 25, 0, 0) 80px); z-index: 6; }
-.flip .shade.onunder { background: linear-gradient(180deg, rgba(40, 20, 0, .45) 0, rgba(40, 20, 0, .12) 40px, rgba(40, 20, 0, 0) 140px); z-index: 6; }
+.flip .shade.onunder { background: linear-gradient(180deg, rgba(40, 20, 0, .5) 0, rgba(40, 20, 0, .14) 36px, rgba(40, 20, 0, 0) 140px); z-index: 6; }
 
 /* ---------- the cover ---------- */
 .cover { position: absolute; z-index: 15; transform-style: preserve-3d; transform-origin: 0 50%; touch-action: none; cursor: pointer; }

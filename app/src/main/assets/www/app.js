@@ -185,6 +185,44 @@
     return 'polygon(' + pts.map(function (p) { return p[0].toFixed(1) + '% ' + p[1].toFixed(1) + '%'; }).join(',') + ')';
   }
 
+  /* ---------- the paper, drawn once ---------- */
+  // Every page shares one paper image the size of a page: texture, tint and
+  // vignette flattened together, so the phone paints a picture instead of
+  // blending layers on every frame of a turn.
+  var paperImg = null, paperTex = null, baking = 0;
+  function bakePaper() {
+    var w = PW, h = PH, job = ++baking;
+    if (!w || (paperImg && paperImg.w === w && paperImg.h === h)) return;
+    var go = function () {
+      if (job !== baking) return;
+      var k = Math.min(dpr, 2), cw = Math.round((w + 6) * k), ch = Math.round((h + 6) * k);
+      var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      var g = c.getContext('2d'), u = w / 100;
+      var rg = g.createRadialGradient(cw / 2, ch * 0.42, 0, cw / 2, ch * 0.42, Math.hypot(cw, ch) / 2);
+      rg.addColorStop(0, '#f4e6c6'); rg.addColorStop(0.6, '#e6d3a6'); rg.addColorStop(1, '#cfb483');
+      g.fillStyle = rg; g.fillRect(0, 0, cw, ch);
+      g.globalCompositeOperation = 'hard-light';
+      var pat = g.createPattern(paperTex, 'repeat'), sc = 320 * k / paperTex.width;
+      if (pat.setTransform) pat.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0]));
+      g.fillStyle = pat; g.fillRect(0, 0, cw, ch);
+      g.globalCompositeOperation = 'source-over';
+      // inset vignette: a ring outside the page casting its shadow inward
+      var blur = 7 * u * k;
+      g.save(); g.beginPath(); g.rect(-cw, -ch, cw * 3, ch * 3); g.rect(0, 0, cw, ch);
+      g.shadowColor = 'rgba(110,65,15,.38)'; g.shadowBlur = blur; g.fillStyle = '#000';
+      g.translate(0, 0); g.fill('evenodd'); g.restore();
+      c.toBlob(function (b) {
+        if (!b || job !== baking) return;
+        if (paperImg) URL.revokeObjectURL(paperImg.url);
+        paperImg = { w: w, h: h, url: URL.createObjectURL(b) };
+        root.style.setProperty('--paper-img', 'url(' + paperImg.url + ')');
+        document.querySelectorAll('.pg .paper').forEach(function (p) { if (!p.parentNode.classList.contains('endpaper')) p.classList.add('baked'); });
+      }, 'image/jpeg', 0.9);
+    };
+    if (paperTex && paperTex.complete) go();
+    else { paperTex = new Image(); paperTex.onload = go; paperTex.src = 'textures/paper.jpg'; }
+  }
+
   /* ---------- pages ---------- */
   var mapURL = {};
   function pageEl(ref, cls, live) {
@@ -192,7 +230,7 @@
     el.style.width = PW + 'px';
     el.style.height = PH + 'px';
     el.style.setProperty('--u', (PW / 100) + 'px');
-    el.appendChild(div('paper'));
+    el.appendChild(div(paperImg && paperImg.w === PW && paperImg.h === PH ? 'paper baked' : 'paper'));
     if (ref.ep) {
       el.classList.add('endpaper');
       el.appendChild(div('ep'));
@@ -244,6 +282,7 @@
 
   function render() {
     pagesEl.innerHTML = '';
+    pagesEl.classList.remove('turning');
     pagesEl.style.perspective = '';
     desk.classList.toggle('closed', !open);
     root.classList.toggle('inking', pen !== 'write');
@@ -434,7 +473,8 @@
     flap.appendChild(flapPage); flap.appendChild(flapShade); flapWrap.appendChild(flap);
     var underBox = div('clip'); underBox.appendChild(under);
     wrap.append(underBox, underShadeBox, curBox, curShadeBox, flapWrap);
-    [underShade, curShade, flapShade].forEach(function (sh) { sh.style.width = 3 * D + 'px'; sh.style.height = D + 'px'; });
+    // Shadow bands: long enough for the fold, no taller than their gradient.
+    [underShade, curShade, flapShade].forEach(function (sh) { sh.style.width = 3 * D + 'px'; sh.style.height = '220px'; });
     var rect = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }];
     var C = { x: W, y: cy }, E = { x: -W, y: cy };
     // Paper does not stretch: P stays as close to each spine corner as C was.
@@ -469,11 +509,11 @@
       // Shadows are strongest mid-turn and fade to nothing as the leaf lies flat.
       var tt = Math.min(1, Math.abs(P.x - C.x) / (2 * W)), o = Math.min(1, Math.sin(Math.PI * tt) * 1.6);
       underShade.style.opacity = curShade.style.opacity = flapShade.style.opacity = o.toFixed(3);
-      flapWrap.style.filter = 'drop-shadow(0 0 10px rgba(30,15,0,' + (0.45 * o).toFixed(3) + '))';
     };
     cs.setP(C);
     return cs;
   }
+  function afterPaint(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
   function animateCurl(cs, from, to, dur, done) {
     cancelAnimationFrame(cs.raf);
     var t0 = performance.now(), lift = (Math.abs(to.x - from.x) / (2 * cs.W)) * cs.H * 0.2;
@@ -523,6 +563,7 @@
     layer.appendChild(wrap);
     pagesEl.appendChild(layer);
     pagesEl.querySelectorAll('.live').forEach(function (p) { p.style.visibility = 'hidden'; });
+    pagesEl.classList.add('turning');
     var cs = buildCurl(wrap, W, H, cy, cur, under, flapPage);
     var turn = { cs: cs, layer: layer, to: to, dir: dir, single: mode === 'single' };
     turn.start = from === 'C' ? cs.C : cs.E;
@@ -544,6 +585,7 @@
   function cancelTurn(turn) {
     turn.cs.dead = true; cancelAnimationFrame(turn.cs.raf);
     turn.layer.remove();
+    pagesEl.classList.remove('turning');
     pagesEl.querySelectorAll('.live').forEach(function (p) { p.style.visibility = ''; });
   }
   function targetFor(dir) {
@@ -564,7 +606,8 @@
     busy = true;
     var turn = startTurn(dir, targetFor(dir), cy == null ? PH : cy);
     pageSound();
-    animateCurl(turn.cs, turn.start, turn.end, dur || 760, function () { finishTurn(turn); busy = false; if (after) after(); });
+    // Let the pages under the turn paint before anything moves over them.
+    afterPaint(function () { animateCurl(turn.cs, turn.start, turn.end, dur || 760, function () { finishTurn(turn); busy = false; if (after) after(); }); });
   }
 
   /** Corners and edges: drag to turn by hand, or tap. */
@@ -747,7 +790,7 @@
       var to = idx === stops.length - 1 ? target : 2 * stops[idx];
       var turn = startTurn(1, to, PH * (0.82 + Math.random() * 0.18));
       pageSound(0.25);
-      animateCurl(turn.cs, turn.start, turn.end, dur, function () { finishTurn(turn); next(idx + 1); });
+      afterPaint(function () { animateCurl(turn.cs, turn.start, turn.end, dur, function () { finishTurn(turn); next(idx + 1); }); });
     })(0);
   }
 
@@ -760,6 +803,7 @@
     root.className = root.className.replace(/\b(spread|single)\b/g, '').trim() + ' ' + m;
     desk.classList.toggle('spread', m === 'spread'); desk.classList.toggle('single', m === 'single');
     applyHand();
+    bakePaper();
     if (!changed && !first) { if (!busy) render(); return; }
     busy = false;
     if (m === 'single') {
