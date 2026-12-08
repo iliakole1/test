@@ -132,7 +132,12 @@
     if (top === lastCut) return;
     lastCut = top;
     root.style.setProperty('--cut-top', top + 'px');
-    if (mode && !busy && !typing()) relayout(false);
+    (function apply() {
+      // the toolbar moves at once; the pages re-fit when nothing is moving
+      if (!mode) return;
+      if (busy || typing()) { setTimeout(apply, 400); return; }
+      relayout(false);
+    })();
   };
   function typing() { var a = document.activeElement; return !!(a && a.classList && a.classList.contains('txt')); }
 
@@ -833,7 +838,9 @@
   $('#bar').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.mode) { pen = b.dataset.mode; if (pen !== 'write') blurText(); root.classList.toggle('inking', pen !== 'write'); renderBar(); return; }
-    if (b.dataset.ink != null) { S.ink = +b.dataset.ink; if (pen === 'write' || pen === 'erase') pen = 'ink'; root.classList.add('inking'); blurText(); renderBar(); save(); return; }
+    if (b.dataset.ink != null) {
+      // on the cover screen only the current pot shows: tapping it moves to the next ink
+      if (mode === 'single' && +b.dataset.ink === S.ink && pen === 'ink') S.ink = (S.ink + 1) % INKS.length; else S.ink = +b.dataset.ink; if (pen === 'write' || pen === 'erase') pen = 'ink'; root.classList.add('inking'); blurText(); renderBar(); save(); return; }
     if (b.dataset.nib != null) { S.nib = +b.dataset.nib; if (pen !== 'ink') pen = 'ink'; root.classList.add('inking'); blurText(); renderBar(); save(); return; }
     switch (b.dataset.act) {
       case 'close': closeBook(); break;

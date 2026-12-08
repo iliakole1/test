@@ -92,7 +92,9 @@ button { font: inherit; color: inherit; }
 .nib[aria-pressed="true"] { border-color: #f3d27e; background: rgba(243, 210, 126, .18); }
 .single .nibs { display: none; }
 .single .tb .lbl { display: none; }
-.single .pots .pot:nth-child(n+3) { display: none; }
+.single .pots .pot:not([aria-pressed="true"]) { display: none; }
+.single .half { gap: 4px; }
+.single .tb { min-width: 34px; padding: 0 7px; }
 .single #bar { gap: 6px; }
 .single .seg .tb { padding: 0 6px; font-size: 14px; }
 .single .pots .pot { width: 26px; height: 26px; }
@@ -201,6 +203,8 @@ button { font: inherit; color: inherit; }
 
 /* ---------- the page curl ---------- */
 .flip { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+/* One page on the cover screen: the turning page stays inside it and tucks under the binding. */
+.single .flip { overflow: hidden; }
 .flip .wrap { position: absolute; top: 0; }
 .flip .clip { position: absolute; inset: 0; overflow: hidden; }
 .flip .flapwrap { position: absolute; inset: 0; }

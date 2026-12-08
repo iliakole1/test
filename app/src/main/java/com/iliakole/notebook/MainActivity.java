@@ -19,6 +19,7 @@ import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.graphics.Rect;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowManager;
@@ -88,11 +89,12 @@ public class MainActivity extends Activity {
         getWindow().getAttributes().layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         web.setOnApplyWindowInsetsListener((v, insets) -> {
-            DisplayCutout c = insets.getDisplayCutout();
-            float d = getResources().getDisplayMetrics().density;
-            cutTop = c == null ? 0 : c.getSafeInsetTop() / d;
-            sendInsets();
+            readCutout(insets);
             return insets;
+        });
+        // Folding and unfolding swaps screens; check the camera hole again on every resize.
+        web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) readCutout(web.getRootWindowInsets());
         });
         hideBars();
         if (state != null) web.restoreState(state);
@@ -161,6 +163,29 @@ public class MainActivity extends Activity {
     private void sendWords(String s) {
         String js = "window.notebookOcr && window.notebookOcr(" + JSONObject.quote(s == null ? "" : s) + ")";
         web.post(() -> web.evaluateJavascript(js, null));
+    }
+
+    /**
+     * How far down the camera hole reaches, in CSS px. The safe inset alone
+     * is not always reported (the inner screen's punch hole), so the cutout's
+     * own rectangles count too, and the display's cutout as a fallback.
+     */
+    private void readCutout(WindowInsets insets) {
+        float d = getResources().getDisplayMetrics().density;
+        DisplayCutout c = insets != null ? insets.getDisplayCutout() : null;
+        if (c == null && android.os.Build.VERSION.SDK_INT >= 30 && getDisplay() != null) c = getDisplay().getCutout();
+        float top = 0;
+        if (c != null) {
+            top = c.getSafeInsetTop();
+            for (Rect r : c.getBoundingRects()) {
+                if (r.top < 160 * d) top = Math.max(top, r.bottom);
+            }
+        }
+        float css = top / d;
+        if (css != cutTop) {
+            cutTop = css;
+            sendInsets();
+        }
     }
 
     private void sendInsets() {
