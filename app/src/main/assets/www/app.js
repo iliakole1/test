@@ -129,6 +129,11 @@
   var lastCut = -1;
   window.notebookInsets = function (top) {
     top = Math.max(0, Math.round(top || 0));
+    // The inner screen's camera hole sits at the same height as the cover
+    // screen's, but Android does not always report it. Remember the height the
+    // cover screen reports and use it on both; before that, a typical height.
+    if (top > 0 && top !== S.cut) { S.cut = top; save(); }
+    if (window.NotebookAndroid) top = Math.max(top, S.cut || 26);
     if (top === lastCut) return;
     lastCut = top;
     root.style.setProperty('--cut-top', top + 'px');
