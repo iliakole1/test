@@ -2,7 +2,18 @@ package com.iliakole.notebook;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.IntentSender;
 import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
+
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 
@@ -73,16 +84,20 @@ public class MainActivity extends Activity {
                 sendInsets();
             }
         });
-        // "Scan a note": the page's file input opens the camera (or the gallery).
+        // File inputs: a backup file opens the document picker; a photo opens
+        // Google's document scanner (falling back to camera or gallery).
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
-                openPicker();
+                boolean wantsJson = false;
+                for (String t : p.getAcceptTypes()) if (t != null && (t.contains("json") || t.contains(".json"))) wantsJson = true;
+                if (wantsJson) openDocument(); else openScanner();
                 return true;
             }
         });
+        web.addJavascriptInterface(new Bridge(), "NotebookBridge");
         setContentView(web);
         // Draw into the camera cutout's strip, and tell the page how tall the
         // cutout is so the toolbar can sit below the camera hole.
@@ -102,7 +117,68 @@ public class MainActivity extends Activity {
     }
 
     private float cutTop = 0;
-    private static final int PICK = 7;
+    private static final int PICK = 7, SCAN = 8, OPEN = 9, SAVE = 10;
+    private String pendingSave;
+
+    /** Called from the page (window.NotebookBridge). */
+    private class Bridge {
+        /** Asks where to save a backup file (Google Drive works), then writes it. */
+        @JavascriptInterface
+        public void saveFile(String name, String text) {
+            pendingSave = text;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/json");
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, SAVE); } catch (Exception e) { pendingSave = null; js("window.notebookSaved && window.notebookSaved(false)"); }
+            });
+        }
+
+        /** Shares a page picture through Android's share sheet. */
+        @JavascriptInterface
+        public void sharePng(String base64, String name) {
+            try {
+                File dir = new File(getCacheDir(), "share");
+                dir.mkdirs();
+                File f = new File(dir, name.replaceAll("[^A-Za-z0-9 _-]", "") + ".png");
+                try (OutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(base64, Base64.DEFAULT)); }
+                Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("image/png");
+                send.putExtra(Intent.EXTRA_STREAM, u);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> startActivity(Intent.createChooser(send, "Share the page")));
+            } catch (Exception e) {
+                js("window.notebookShareFailed && window.notebookShareFailed()");
+            }
+        }
+    }
+
+    private void js(String code) { web.post(() -> web.evaluateJavascript(code, null)); }
+
+    private void openDocument() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, OPEN); } catch (Exception e) { if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; } }
+    }
+
+    /** Google's document scanner: finds the page's edges, crops, straightens and cleans it up. */
+    private void openScanner() {
+        GmsDocumentScannerOptions opts = new GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(true)
+            .setPageLimit(1)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build();
+        GmsDocumentScanning.getClient(opts).getStartScanIntent(this)
+            .addOnSuccessListener(sender -> {
+                try { startIntentSenderForResult(sender, SCAN, null, 0, 0, 0); }
+                catch (IntentSender.SendIntentException e) { openPicker(); }
+            })
+            .addOnFailureListener(e -> openPicker());
+    }
     private ValueCallback<Uri[]> fileCb;
     private Uri camUri;
 
@@ -134,6 +210,33 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == SAVE) {
+            boolean ok = false;
+            if (res == RESULT_OK && data != null && data.getData() != null && pendingSave != null) {
+                try (OutputStream o = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                    o.write(pendingSave.getBytes(StandardCharsets.UTF_8));
+                    ok = true;
+                } catch (Exception e) { ok = false; }
+            }
+            pendingSave = null;
+            js("window.notebookSaved && window.notebookSaved(" + ok + ")");
+            return;
+        }
+        if (req == OPEN) {
+            Uri u = res == RESULT_OK && data != null ? data.getData() : null;
+            if (fileCb != null) { fileCb.onReceiveValue(u != null ? new Uri[] { u } : null); fileCb = null; }
+            return;
+        }
+        if (req == SCAN) {
+            Uri u = null;
+            if (res == RESULT_OK) {
+                GmsDocumentScanningResult r = GmsDocumentScanningResult.fromActivityResultIntent(data);
+                if (r != null && r.getPages() != null && !r.getPages().isEmpty()) u = r.getPages().get(0).getImageUri();
+            }
+            if (fileCb != null) { fileCb.onReceiveValue(u != null ? new Uri[] { u } : null); fileCb = null; }
+            if (u != null) readWords(u);
+            return;
+        }
         if (req != PICK) return;
         Uri u = null;
         if (res == RESULT_OK) {

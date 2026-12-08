@@ -7,6 +7,16 @@ A notebook for the Galaxy Z Fold 7 that behaves like a book.
 - **Unfolded**: an open book with the spine on the crease. Opening it riffles
   through to the latest page. Turn a page by dragging or tapping its corner;
   the leaf goes over the spine and its back lands on the left.
+- Sessions start on a fresh page with a dated heading; pages can carry a
+  People / Places / Loot / Lore tab, three ribbons mark places, and the
+  contents (sessions, tabs, ribbons) are pasted inside the front cover.
+- Maps and scanned notes are torn scraps you can move, turn and size
+  (Arrange, the hand), and look at full screen. Scans go through Google's
+  document scanner and are read on the phone so Find can search them.
+- Ink stamps, candlelight, pinch to zoom, share a page as a picture, and
+  long-press a name to see where else it appears.
+- Back up everything (maps and scans included) to one JSON file, e.g. on
+  Google Drive, and restore from it (⋯ → Backup).
 - Every page has two sides. Each side holds typed text in a handwritten font,
   quill-style ink drawn on top, and optionally a map from the map editor.
 

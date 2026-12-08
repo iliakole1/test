@@ -92,6 +92,8 @@ button { font: inherit; color: inherit; }
 .nib[aria-pressed="true"] { border-color: #f3d27e; background: rgba(243, 210, 126, .18); }
 .single .nibs { display: none; }
 .single .tb .lbl { display: none; }
+.seg .tb { min-width: 36px; padding: 0 7px; }
+.seg .tb svg { width: 20px; height: 20px; }
 .single .pots .pot:not([aria-pressed="true"]) { display: none; }
 .single .half { gap: 4px; }
 .single .tb { min-width: 34px; padding: 0 7px; }
@@ -137,10 +139,6 @@ button { font: inherit; color: inherit; }
 .pg.l::after { background: linear-gradient(270deg, rgba(50, 25, 0, .38), rgba(50, 25, 0, .12) 4%, rgba(50, 25, 0, 0) 12%, rgba(0, 0, 0, 0) 94%, rgba(60, 30, 0, .14)); }
 .pg.s::after { background: linear-gradient(90deg, rgba(50, 25, 0, .3), rgba(50, 25, 0, .08) 4%, rgba(50, 25, 0, 0) 10%); }
 
-.pg .map { position: absolute; left: calc(var(--u) * 6); right: calc(var(--u) * 6); top: calc(var(--u) * 14); bottom: calc(var(--u) * 14); z-index: 1; display: flex; align-items: center; justify-content: center; pointer-events: none; filter: drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * .8) rgba(40, 20, 0, .5)); }
-.pg .scrapw { position: relative; transform: rotate(var(--rot, 0deg)); max-width: 100%; max-height: 100%; }
-.pg .scrap { padding: calc(var(--u) * .6); background: var(--tex-paper), radial-gradient(ellipse at 50% 45%, #f1e2bf, #d9c093); background-size: 320px 320px, 100% 100%; background-blend-mode: hard-light, normal; }
-.pg .scrap img { display: block; max-width: calc(var(--u) * 84); max-height: calc(var(--u) * 150); mix-blend-mode: multiply; transform: scale(1.04); filter: sepia(.3) contrast(1.05); }
 
 .pg .txt {
   position: absolute; inset: 0; z-index: 2;
@@ -159,6 +157,28 @@ button { font: inherit; color: inherit; }
 .pg.l .txt { padding-left: calc(var(--u) * 8); padding-right: calc(var(--u) * 11); }
 .pg .txt::-webkit-scrollbar { display: none; }
 .pg.hasmap .txt { background-image: none; }
+/* maps and scanned notes: torn scraps laid on the page, each placed by its own x, y, width and tilt */
+.pg .scraps { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.pg .scrapw { position: absolute; transform-origin: 50% 50%; filter: drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * .8) rgba(40, 20, 0, .5)); }
+.pg .scrap { padding: calc(var(--u) * .6); background: var(--tex-paper), radial-gradient(ellipse at 50% 45%, #f1e2bf, #d9c093); background-size: 320px 320px, 100% 100%; background-blend-mode: hard-light, normal; }
+.pg .scrap img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; transform: scale(1.04); filter: sepia(.3) contrast(1.05); -webkit-user-drag: none; }
+/* a scanned page: grey ink on the scrap's paper, so it reads as a note laid in the book */
+.pg .scrapw.scan img { filter: grayscale(1) sepia(.55) contrast(1.4) brightness(1.06); transform: none; }
+.scrapw .grip { display: none; }
+.arranging .live .scraps { z-index: 6; }
+.arranging .live .txt { pointer-events: none; }
+.arranging .live .scrapw { pointer-events: auto; cursor: grab; touch-action: none; }
+.arranging .live .scrapw::after { content: ''; position: absolute; inset: -5px; border: 1.5px dashed rgba(107, 61, 20, .7); border-radius: 3px; pointer-events: none; }
+.arranging .live .scrapw .grip { display: block; position: absolute; right: -15px; bottom: -15px; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6d98a, #b58a32 60%, #7a5a1c); box-shadow: 0 2px 5px rgba(0, 0, 0, .55); touch-action: none; cursor: nwse-resize; z-index: 2; }
+.arranging .live .scrapw .grip::after { content: ''; position: absolute; inset: 8px; border: 1.5px solid rgba(60, 40, 10, .7); border-radius: 50%; border-right-color: transparent; }
+
+/* a session heading at the top of the page */
+.pg .sess { position: absolute; left: 0; right: 0; top: calc(var(--u) * 7); z-index: 2; text-align: center; color: #4a2a14; pointer-events: none; }
+.pg .sess .sn { display: block; font-family: 'IM Fell English SC', serif; font-size: calc(var(--u) * 6.2); letter-spacing: .03em; line-height: 1.1; }
+.pg .sess .sdt { display: block; font-family: 'IM Fell English', serif; font-style: italic; font-size: calc(var(--u) * 3.6); opacity: .85; }
+.pg .sess svg { display: block; width: 46%; height: calc(var(--u) * 2.4); margin: calc(var(--u) * 1.2) auto 0; }
+.pg.hassess .txt { padding-top: calc(var(--u) * 28.2); }
+::highlight(found) { background-color: rgba(214, 160, 40, .45); }
 .pg .txt:empty::before { content: attr(data-ph); color: rgba(90, 60, 35, .38); }
 .pg .ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; touch-action: none; }
 .inking .live .ink { pointer-events: auto; cursor: crosshair; }
@@ -178,6 +198,18 @@ button { font: inherit; color: inherit; }
   filter: saturate(.8) sepia(.2) contrast(.95);
 }
 .pg.endpaper .ex { position: absolute; left: 18%; right: 18%; top: 32%; padding: calc(var(--u) * 4) 0; border-radius: 3px; background: var(--tex-paper), #efe2c4; background-size: 320px 320px, 100%; background-blend-mode: hard-light, normal; box-shadow: 0 1px 4px rgba(40, 20, 0, .45), inset 0 0 0 1px rgba(110, 70, 30, .4), inset 0 0 0 4px #efe2c4, inset 0 0 0 5px rgba(110, 70, 30, .35); text-align: center; z-index: 2; font-family: 'IM Fell English SC', serif; color: rgba(60, 30, 10, .8); font-size: calc(var(--u) * 5); }
+.pg.endpaper.hastoc .ex { top: 6%; }
+.pg.endpaper .toc { position: absolute; left: 12%; right: 12%; top: 30%; bottom: 7%; z-index: 3; overflow-y: auto; scrollbar-width: none; padding: calc(var(--u) * 4) calc(var(--u) * 5); border-radius: 3px; background: var(--tex-paper), #efe2c4; background-size: 320px 320px, 100%; background-blend-mode: hard-light, normal; box-shadow: 0 1px 4px rgba(40, 20, 0, .45), inset 0 0 0 1px rgba(110, 70, 30, .35); color: #3a2414; pointer-events: auto; touch-action: pan-y; }
+.pg.endpaper .toc::-webkit-scrollbar { display: none; }
+.pg.endpaper .toc h3 { margin: 0 0 calc(var(--u) * 2); text-align: center; font: normal calc(var(--u) * 5) 'IM Fell English SC', serif; }
+.pg.endpaper .toc h4, #contents h4 { margin: calc(var(--u) * 3) 0 calc(var(--u) * 1); font: italic normal 14px 'IM Fell English', serif; color: var(--c, #6b3d14); }
+.pg.endpaper .toc h4 { font-size: calc(var(--u) * 3.6); }
+.trow, #contents .result { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 2px 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: calc(var(--u, 4px) * 3.5) var(--hand), serif; }
+#contents .result { font: 16px 'IM Fell English', serif; padding: 6px 8px; border: 1px solid rgba(214, 171, 79, .25); background: rgba(0, 0, 0, .2); border-radius: 6px; margin-bottom: 4px; }
+.trow .tl, #contents .result .tl { flex: none; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow .tl i, #contents .result .tl i { opacity: .65; font-size: .85em; }
+.trow .dots, #contents .result .dots { flex: 1; border-bottom: 1px dotted currentColor; opacity: .45; transform: translateY(-3px); }
+.trow .pn, #contents .result .pn { flex: none; font-family: 'IM Fell English', serif; font-style: italic; }
 .pg.endpaper .ex b { display: block; font-family: var(--hand); font-weight: normal; font-size: calc(var(--u) * 8); margin-top: calc(var(--u) * 3); }
 
 /* ---------- page corners: grab to turn ---------- */
@@ -274,8 +306,6 @@ button { font: inherit; color: inherit; }
 .result mark { background: rgba(233, 198, 109, .35); color: inherit; border-radius: 2px; }
 .result small { display: block; font-style: italic; opacity: .7; }
 #menu input[type=search] { display: block; width: 100%; font: 18px 'IM Fell English', serif; color: var(--chrome-ink); background: rgba(0, 0, 0, .3); border: 1px solid rgba(214, 171, 79, .35); border-radius: 6px; padding: 8px 10px; user-select: text; }
-.pg .map.two { flex-direction: column; gap: calc(var(--u) * 4); }
-.pg .map.two .scrap img { max-height: calc(var(--u) * 70); }
 .fine { font-size: 12px; color: rgba(236, 220, 184, .55); margin-top: 26px; }
 
 /* ---------- map editor ---------- */
@@ -288,3 +318,59 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   #bar { transition: none; }
 }
+
+
+/* ---------- ribbons and edge tabs ---------- */
+.ribbon { position: absolute; z-index: 10; width: 12px; border: 0; padding: 0; cursor: pointer;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .28), rgba(0, 0, 0, 0) 30%, rgba(255, 255, 255, .2) 50%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, .28)), var(--c);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%); }
+.ribbon.lying { top: -4px; height: calc(100% + 20px); transform: rotate(.6deg); transform-origin: top; }
+.ribbon.tail { top: calc(100% - 3px); height: 19px; }
+.etab { position: absolute; z-index: 9; width: 12px; border: 0; padding: 0; cursor: pointer; overflow: hidden;
+  writing-mode: vertical-rl; font: 9px 'IM Fell English SC', serif; letter-spacing: .04em; color: #f4e6c6; text-align: center; line-height: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, black), var(--c)); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.etab.r { left: calc(100% + 1px); border-radius: 0 5px 5px 0; }
+.etab.l { right: calc(100% + 1px); border-radius: 5px 0 0 5px; transform: rotate(180deg); }
+.turning .ribbon, .turning .etab, .cover-moving .ribbon, .cover-moving .etab { visibility: hidden; }
+
+/* ---------- the + popover, the stamp tray, the name slip, fit ---------- */
+#addpop, #namepop { position: fixed; z-index: 30; padding: 8px; border-radius: 10px; background: linear-gradient(180deg, #3b2416, #24150c); box-shadow: 0 10px 24px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(214, 171, 79, .35); }
+#addpop { display: flex; flex-direction: column; gap: 6px; width: 240px; }
+#addpop .tb { justify-content: flex-start; gap: 10px; height: 44px; }
+#addpop[hidden], #namepop[hidden], #tray[hidden], #viewer[hidden], #fit[hidden] { display: none; }
+#namepop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 320px; color: var(--chrome-ink); font-size: 14px; }
+#namepop b { font-weight: normal; font-family: 'IM Fell English SC', serif; font-size: 17px; color: #e9c66d; }
+#namepop span { flex: 1; font-style: italic; opacity: .8; }
+#tray { position: absolute; z-index: 19; left: 10px; right: 10px; top: calc(var(--bar) + var(--cut) + 4px); display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px; border-radius: 10px; background: linear-gradient(180deg, rgba(59, 36, 22, .96), rgba(36, 21, 12, .96)); box-shadow: 0 6px 16px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(214, 171, 79, .3); touch-action: pan-x; }
+#tray::-webkit-scrollbar { display: none; }
+.stamp { flex: none; width: 46px; height: 46px; padding: 6px; border-radius: 8px; border: 1px solid rgba(214, 171, 79, .3); background: #ecdcb6; cursor: pointer; }
+.stamp svg { width: 100%; height: 100%; fill: none; stroke: #2a1c13; stroke-width: .7; stroke-linecap: round; stroke-linejoin: round; }
+.stamp[aria-pressed="true"] { outline: 3px solid #e9c66d; outline-offset: 1px; }
+.spread #tray { right: calc(50% + 14px); }
+#fit { position: absolute; z-index: 21; right: 14px; bottom: 16px; height: 40px; background: linear-gradient(180deg, #3b2416, #24150c); box-shadow: 0 4px 12px rgba(0, 0, 0, .5); }
+
+/* ---------- a closer look at a scrap ---------- */
+#viewer { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: rgba(12, 7, 3, .94); }
+.vstage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; padding-top: var(--cut); }
+#vimg { max-width: 94%; max-height: 88%; transform-origin: 50% 50%; border-radius: 2px; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); background: #efe2c4; user-select: none; }
+#vimg.scan { filter: grayscale(1) sepia(.4) contrast(1.25); }
+.vbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 12px 14px; background: linear-gradient(180deg, var(--leather), var(--leather-dark)); }
+#vtext { flex: 1; font-style: italic; font-size: 14px; opacity: .8; min-width: 120px; }
+
+/* ---------- candlelight: warmer, dimmer, darker at the edges ---------- */
+#candle { position: absolute; inset: 0; z-index: 18; pointer-events: none; display: none;
+  background: radial-gradient(ellipse 70% 60% at 50% 46%, rgba(255, 170, 70, .1) 0%, rgba(40, 16, 0, .22) 50%, rgba(8, 3, 0, .72) 100%); }
+.candle #candle { display: block; animation: flicker 4.2s ease-in-out infinite; }
+.candle #bar { filter: brightness(.8); }
+@keyframes flicker { 0%, 100% { opacity: 1; } 18% { opacity: .93; } 31% { opacity: .99; } 47% { opacity: .9; } 63% { opacity: .97; } 80% { opacity: .92; } }
+@media (prefers-reduced-motion: reduce) { .candle #candle { animation: none; } }
+
+/* ---------- menu bits ---------- */
+#menu .here { margin: 2px 0 8px; font-style: italic; opacity: .8; }
+#menu .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+#menu .chip { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid color-mix(in srgb, var(--c) 60%, #d6ab4f); background: rgba(0, 0, 0, .25); cursor: pointer; font-size: 14px; }
+#menu .chip[aria-pressed="true"] { background: var(--c); color: #f7ecd3; border-color: #f3d27e; }
+#menu .chip small { opacity: .7; }
+#menu .row { margin-bottom: 8px; }
+#menu .confirm { margin-top: 10px; padding: 10px; border-radius: 8px; border: 1px solid #e9c66d; background: rgba(233, 198, 109, .1); }
+#menu .confirm p { margin: 0 0 8px; }

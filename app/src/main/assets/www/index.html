@@ -14,17 +14,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0zM12 5c2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </button>
       <div class="seg" role="group" aria-label="Pen">
-        <button class="tb mode" data-mode="write" aria-pressed="true">Write</button>
-        <button class="tb mode" data-mode="ink" aria-pressed="false">Ink</button>
-        <button class="tb mode" data-mode="erase" aria-pressed="false">Erase</button>
+        <button class="tb mode" data-mode="write" aria-pressed="true" title="Write" aria-label="Write"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3.5c-6.5 1-10.6 5.2-12.6 11.6L5.6 20l4.8-1.8c6.4-2 10.6-6.1 11.6-12.6zM7.8 15.8l6.7-6.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+        <button class="tb mode" data-mode="ink" aria-pressed="false" title="Ink" aria-label="Ink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l5.5 6.5L12 21.5 6.5 9z M12 9.5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="9.3" r="1.3" fill="currentColor"/></svg></button>
+        <button class="tb mode" data-mode="stamp" aria-pressed="false" title="Stamp" aria-label="Stamp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5v5.5l3.5 3v3.2H6V12l3.5-3zM5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+        <button class="tb mode" data-mode="erase" aria-pressed="false" title="Erase" aria-label="Erase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15.5l9-9 7 7-6 6H8zM10 19.5h10M7.5 11.5l7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+        <button class="tb mode" data-mode="arrange" aria-pressed="false" title="Arrange maps and notes" aria-label="Arrange maps and notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5V6.2a1.5 1.5 0 013 0v5M11 11V4.6a1.5 1.5 0 013 0V11M14 11V6.2a1.5 1.5 0 013 0v7.3c0 4.2-2.7 7-6.1 7-2.6 0-4.3-1.3-5.4-3.4L3.8 13a1.5 1.5 0 012.6-1.5L8 13.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
       </div>
-      <button class="tb" data-act="map" title="Draw a map on this page, or change or remove the one here" aria-label="Map">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-        <span class="lbl">Map</span>
-      </button>
-      <button class="tb" data-act="scan" title="Scan a handwritten note with the camera" aria-label="Scan a note">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-        <span class="lbl">Scan</span>
+      <button class="tb" data-act="add" title="Add a map, a scanned note or a new session" aria-label="Add" aria-haspopup="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
       <button class="tb" data-act="undo" title="Undo ink" aria-label="Undo ink">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/></svg>
@@ -43,8 +40,30 @@
       <div id="pages"></div>
     </div>
   </div>
+  <div id="tray" role="group" aria-label="Stamps" hidden></div>
+  <div id="candle" aria-hidden="true"></div>
+  <button class="tb" id="fit" hidden>Fit the page</button>
   <p id="hint" aria-live="polite"></p>
   <input type="file" id="scanin" accept="image/*" hidden>
+  <input type="file" id="importin" accept=".json,application/json" hidden>
+</div>
+
+<div id="addpop" role="menu" hidden>
+  <button class="tb wide" role="menuitem" data-act="newmap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Draw a map on this page</button>
+  <button class="tb wide" role="menuitem" data-act="newscan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Scan a handwritten note</button>
+  <button class="tb wide" role="menuitem" data-act="session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 11.5h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>Start a new session</button>
+</div>
+
+<div id="namepop" role="dialog" aria-label="Elsewhere in the notebook" hidden></div>
+
+<div id="viewer" role="dialog" aria-modal="true" aria-label="A closer look" hidden>
+  <div class="vstage"><img id="vimg" alt="" draggable="false"></div>
+  <div class="vbar">
+    <span id="vtext"></span>
+    <button class="tb" data-act="vedit" id="vedit">Edit the map</button>
+    <button class="tb" data-act="vremove" id="vremove">Take it off the page</button>
+    <button class="tb primary" data-act="vclose">Close</button>
+  </div>
 </div>
 
 <div id="menu" role="dialog" aria-modal="true" aria-label="Notebook settings" hidden>
@@ -56,8 +75,17 @@
       <div class="results" id="results"></div>
     </section>
     <section>
+      <h3>Contents</h3>
+      <div class="row"><button class="tb wide" data-act="session">Start a new session</button></div>
+      <div class="results" id="contents"></div>
+    </section>
+    <section>
       <h3>This page</h3>
-      <div class="row" id="maprow"></div>
+      <div id="pagesec"></div>
+    </section>
+    <section id="backupwrap">
+      <h3>Backup</h3>
+      <div id="backupsec"></div>
     </section>
     <section>
       <h3>Hand</h3>
@@ -70,8 +98,8 @@
       <div class="swatches" id="swatches" role="group" aria-label="Leather colour"></div>
     </section>
     <section>
-      <h3>Sound</h3>
-      <div class="row"><button class="tb wide" data-act="sound" id="soundbtn"></button></div>
+      <h3>Settings</h3>
+      <div class="row" id="settingsrow"></div>
     </section>
     <p class="fine">Fonts: SIL Open Font License (Cedarville Cursive, La Belle Aurore, Caveat, Kalam, Dawning of a New Day, IM Fell). Paper and leather textures and page sounds from DnD-tools.</p>
   </div>

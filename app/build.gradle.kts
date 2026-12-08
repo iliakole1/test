@@ -13,8 +13,8 @@ android {
         applicationId = "com.iliakole.notebook"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // One fixed debug key, checked in, so each CI build installs over the last.
@@ -37,4 +37,6 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
     // The bundled model: works offline, no Play Services download.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Document scanner (crop, straighten, clean up), via Google Play services.
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
 }
