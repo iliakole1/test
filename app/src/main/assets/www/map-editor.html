@@ -156,6 +156,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       <button class="tb" data-tool="forest" aria-pressed="true" title="Forest: paint woods, from a few lone trees to deep forest (F)"><kbd>F</kbd><svg viewBox="0 0 24 24"><path d="M12 2.5l-4.5 6.5h3L6.5 14.5h3.5L6 20h12l-4-5.5h3.5L13.5 9h3z"/><path d="M12 20v2.5"/></svg>Forest</button>
       <button class="tb" data-tool="mountain" aria-pressed="false" title="Mountains: paint a range, with foothills at its edges (M)"><kbd>M</kbd><svg viewBox="0 0 24 24"><path d="M1.5 20.5L9 7l3.5 6 2.5-3.5 7.5 11z"/><path d="M9 7l1 5.5-1 3M12.5 15l1.6 2.6M14 13.6l1.6 2.6M16.6 13.4l1.4 2.2"/></svg>Mountains</button>
       <button class="tb" data-tool="hills" aria-pressed="false" title="Hills: paint rolling hills, boulders or stones (L)"><kbd>L</kbd><svg viewBox="0 0 24 24"><path d="M1.5 19c2.5-6.5 8-6.5 10.5 0"/><path d="M9.5 19c2.8-8 9.6-8 13 0"/><path d="M17 14l1.5 3M19.3 14.6l1.2 2.4"/></svg>Hills</button>
+      <button class="tb" data-tool="fields" aria-pressed="false" title="Fields: paint farm fields where you were told there are some (G)"><kbd>G</kbd><svg viewBox="0 0 24 24"><path d="M2 17l7-3 6 2 7-3"/><path d="M3.5 13l6.5-2.6 5.5 1.8 6.5-2.6"/><path d="M5 9.2l5-2 5 1.6 5-2"/><path d="M9 14v4.5M15 16v4"/></svg>Fields</button>
       <button class="tb" data-tool="water" aria-pressed="false" title="Water: paint seas and lakes, or push the shore back (W)"><kbd>W</kbd><svg viewBox="0 0 24 24"><path d="M2 8c2.5-2 4.5-2 6.5 0s4.5 2 7 0 4.5-2 6.5 0M2 13c2.5-2 4.5-2 6.5 0s4.5 2 7 0 4.5-2 6.5 0M5 18c2-1.5 3.5-1.5 5.5 0s3.5 1.5 5.5 0"/></svg>Water</button>
       <button class="tb" data-tool="river" aria-pressed="false" title="Rivers: draw from source to sea; they wander and widen. Streams, marsh and lakes too (I)"><kbd>I</kbd><svg viewBox="0 0 24 24"><path d="M4 2.5c2.2 3.2-2.6 5.4-.6 8.8s7.2 2.3 8.6 6.1 3.4 4.6 8.5 4.6"/><path d="M7.4 2.5c2 3-2 4.8-.2 7.6s6.6 2.4 8 5.8 2.6 3.6 6.8 3.6"/></svg>River</button>
       <span class="tsep" aria-hidden="true"></span>
@@ -189,7 +190,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       </div>
       <div class="seg" id="townsize" role="group" aria-label="Settlement size"><button data-p="hamlet" aria-pressed="false">Hamlet</button><button data-p="village" aria-pressed="true">Village</button><button data-p="town" aria-pressed="false">Town</button><button data-p="city" aria-pressed="false">City</button></div>
       <button class="pill" id="walls" aria-pressed="false" title="Ring the settlement with a wall, with gates where roads cross it">Walls</button>
-      <button class="pill" id="fields" aria-pressed="true" title="Farm fields around the settlement">Fields</button>
+      <button class="pill" id="fields" aria-pressed="false" title="Also scatter farm fields around what you paint (off: use the Fields brush instead)">Add fields</button>
       <button class="pill" id="edge" aria-pressed="false" title="Draw the classic outline round the edge of the woods">Canopy edge</button>
       <button class="pill" id="delta" aria-pressed="false" title="Where the river meets the sea it splits into a delta">Delta</button>
       <label class="words" id="wordsWrap">Words <input id="words" value="Ten-Towns" autocomplete="off" spellcheck="false"></label>
@@ -2165,13 +2166,15 @@ const TOOLS = {
     hint: 'Paint along a range. Big peaks rise in the middle of your stroke and foothills gather at its edges. Ridge line lays one chain of peaks along exactly the path you draw.' },
   hills: { kind: 'scatter', t: 'hill', vars: [['hill', 'Rolling'], ['steep', 'Steep'], ['rocks', 'Boulders'], ['stones', 'Stones'], ['mesa', 'Mesas'], ['dune', 'Dunes'], ['cliff', 'Cliffs'], ['badland', 'Badlands'], ['tuft', 'Grass']], sl: ['brush', 'dens', 'size'],
     hint: 'Paint hills, rocks, desert dunes, mesas, cliffs and badlands, or scatter grass tufts.' },
+  fields: { kind: 'scatter', t: 'field', vars: [['plot', 'Fields']], sl: ['brush', 'dens', 'size'],
+    hint: 'Paint farm fields where you know there are some. They line up with a nearby road and keep clear of water.' },
   water: { kind: 'water', vars: [['water', 'Water'], ['land', 'Land'], ['floes', 'Ice floes']], sl: ['brush'],
     hint: 'Paint sea or lakes and the coast draws itself. Paint with Land to push the shore back. Ice floes only drift on water.' },
   river: { kind: 'river', vars: [['river', 'River'], ['stream', 'Stream'], ['wide', 'Wide river'], ['frozen', 'Frozen'], ['marsh', 'Marsh'], ['lake', 'Lake']], sl: ['size'],
     hint: 'Draw from the source down to the sea: the river wanders a little and widens as it goes. End on another river to join it, or in the sea to make a mouth (turn on Delta for a delta). Marsh and Lake are painted.' },
   road: { kind: 'line', vars: [['road', 'Road'], ['paved', 'Paved'], ['highway', 'Royal road'], ['dirt', 'Dirt road'], ['trail', 'Trail'], ['footpath', 'Footpath'], ['street', 'Street'], ['citywall', 'City wall'], ['palisade', 'Palisade'], ['hedgerow', 'Hedgerow'], ['border', 'Border'], ['searoute', 'Sea route'], ['cliff', 'Cliff edge']], sl: ['size'],
     hint: 'Drag to draw. Start on the end of a line to carry it on; start or finish on a road to make a clean junction. Cliff edges hatch on the right-hand side of the way you draw.' },
-  town: { kind: 'town', t: 'bld', vars: [['hut', 'Timber'], ['cottage', 'Thatched'], ['stone', 'Stone'], ['long', 'Longhouse'], ['towerh', 'Towers'], ['chapel', 'Church'], ['market', 'Market'], ['manor', 'Manor'], ['keep', 'Keep'], ['farm', 'Farms'], ['ruin', 'Ruins'], ['fields', 'Fields']], sl: ['brush', 'dens', 'size'],
+  town: { kind: 'town', t: 'bld', vars: [['hut', 'Timber'], ['cottage', 'Thatched'], ['stone', 'Stone'], ['long', 'Longhouse'], ['towerh', 'Towers'], ['chapel', 'Church'], ['market', 'Market'], ['manor', 'Manor'], ['keep', 'Keep'], ['farm', 'Farms'], ['ruin', 'Ruins']], sl: ['brush', 'dens', 'size'],
     hint: 'Pick a size and paint. Hamlets and villages fill in as you paint; towns and cities lay out streets, a market and a church when you let go. Walls rings it with gates where roads cross. Buildings near a road line up with it.' },
   stamp: { kind: 'stamp', t: 'stamp', cats: STAMP_CATS, vars: STAMP_CATS.flatMap((c) => c[2]), sl: ['size'],
     hint: 'Pick a group, then click to stamp. Bridges, fords and ferries snap across rivers, watermills to the bank, docks and lighthouses to the shore, signposts beside roads, ships and sea beasts onto open water. Hold Alt, or turn Snap off, to place freely.' },
@@ -2179,7 +2182,7 @@ const TOOLS = {
     hint: 'Type a name in Words, then click the map. Near a river or road the words follow it. Drag to bend them along your own line.' },
   erase: { kind: 'erase', vars: [], sl: ['brush'], hint: 'Rub out symbols, names and bits of road. Things under the ring are marked in red before you click. To fill in water, paint it with Water, then Land.' },
 };
-const ui = { tool: 'forest', v: { forest: 'pine', mountain: 'snowy', hills: 'hill', water: 'water', river: 'river', road: 'road', town: 'hut', stamp: 'bridge', label: 'hand' }, cat: { stamp: 'build' }, brush: 55, dens: .62, size: 1, townMode: 'paint', rot: 0, snap: true, preset: 'village', walls: false, fields: true, edge: false, delta: false };
+const ui = { tool: 'forest', v: { forest: 'pine', mountain: 'snowy', hills: 'hill', fields: 'plot', water: 'water', river: 'river', road: 'road', town: 'hut', stamp: 'bridge', label: 'hand' }, cat: { stamp: 'build' }, brush: 55, dens: .62, size: 1, townMode: 'paint', rot: 0, snap: true, preset: 'village', walls: false, fields: false, edge: false, delta: false };
 let stroke = null, seedCounter = 1, sel = null, drag = null, altDown = false, editSeq = 0;
 
 const LANDMARK = { keep: 1, chapel: 1, market: 1, manor: 1 };
@@ -2927,7 +2930,7 @@ $('zin').onclick = () => zoomAt(cw / 2, ch / 2, 1.4);
 $('zout').onclick = () => zoomAt(cw / 2, ch / 2, 1 / 1.4);
 $('zfit').onclick = () => fit(false);
 $('undo').onclick = undo; $('redo').onclick = redo;
-const KEYTOOL = { v: 'select', h: 'hand', f: 'forest', m: 'mountain', l: 'hills', w: 'water', i: 'river', r: 'road', t: 'town', s: 'stamp', n: 'label', e: 'erase' };
+const KEYTOOL = { v: 'select', h: 'hand', f: 'forest', m: 'mountain', l: 'hills', g: 'fields', w: 'water', i: 'river', r: 'road', t: 'town', s: 'stamp', n: 'label', e: 'erase' };
 function turn(dir){ const step = Math.PI / 12 * dir; if (ui.tool === 'select' && sel) commitEdit({ dr: step }); else if (ui.tool === 'stamp'){ ui.rot = upright(ui.rot + step); requestRender(); } }
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Alt'){ altDown = true; e.preventDefault(); requestRender(); return; }
@@ -2978,7 +2981,7 @@ function thumb(canvas, tool, v){
     const stl = LABEL[v]; c.font = stl.font(v === 'caps' ? 15 : 17); c.fillStyle = stl.col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(v === 'caps' ? 'R E G' : 'Aa', 26, 20);
   } else if (tool === 'water') syms('floe', [[-10, 22, .8, 2, 'floe'], [8, 30, .9, 3, 'floe']]);
   else if (tool === 'river') syms('marsh', [[-6, 31, 1.1, 2, 'pool'], [11, 31, 1.2, 3, 'reeds'], [-14, 34, 1.1, 4, 'reeds'], [4, 36, 1, 5, 'grass']]);
-  else if (tool === 'town' && v === 'fields') syms('field', [[-10, 15, .62, 1, 'plot'], [10, 18, .62, 2, 'plot'], [-2, 29, .66, 3, 'plot']]);
+  else if (tool === 'fields') syms('field', [[-10, 15, .62, 1, 'plot'], [10, 18, .62, 2, 'plot'], [-2, 29, .66, 3, 'plot']]);
   else if (cfg.t === 'tree'){ const alt = v === 'mixed' ? ['pine', 'broad', 'spruce'] : v === 'jungle' ? ['palm', 'jungle', 'jungle'] : [v, v, v]; syms('tree', [[-10, 31, .9, 3, alt[0]], [10, 32, .95, 4, alt[1]], [0, 36, 1.05, 1, alt[2]]], 1.3); }
   else if (cfg.t === 'mtn'){ if (v === 'range') syms('mtn', [[-13, 31, .55, 2, 'snowy'], [13, 31, .55, 4, 'rocky'], [0, 35, .7, 3, 'snowy']], 1.15); else if (v === 'glacier') syms('mtn', [[0, 33, 1, 2, 'glacier']], 1.15); else syms('mtn', [[-9, 33, .85, 2, v], [12, 35, .6, 5, 'foot']], 1.15); }
   else if (cfg.t === 'hill' && (v === 'tuft' || v === 'stones')) syms('hill', [[-9, 26, .9, 2, v], [8, 33, .9, 3, v]]);
@@ -3132,8 +3135,8 @@ function buildExample(){
   const roadHouse = (v, x, y, seed) => { const keep = [ui.size, ui.snap]; ui.size = 1; ui.snap = true; const pl = placement('town', v, x, y, false); ui.size = keep[0]; ui.snap = keep[1]; insert({ id: NID++, k: 'sym', t: 'bld', v, x: pl.x, y: pl.y, s: .95, rot: pl.rot, seed }); };
   roadHouse('hut', 985, 668, 21); roadHouse('long', 1012, 699, 22); roadHouse('hut', 1034, 676, 23); roadHouse('hut', 1058, 700, 24); roadHouse('hut', 1066, 676, 25);
   // farmland round Bryn Shander and Easthaven
-  paint('town', 'fields', [968, 604, 996, 628], { r: 24, dens: .85, seed: 41 });
-  paint('town', 'fields', [1128, 704, 1150, 724], { r: 18, dens: .8, seed: 42 });
+  paint('fields', 'plot', [968, 604, 996, 628], { r: 24, dens: .85, seed: 41 });
+  paint('fields', 'plot', [1128, 704, 1150, 724], { r: 18, dens: .8, seed: 42 });
   // forests: deep woods with thin, ragged edges of lone trees
   paint('forest', 'pine', [570, 455, 640, 430, 720, 425, 790, 445], { r: 50, dens: .9, seed: 12 });
   paint('forest', 'spruce', [610, 395, 690, 380], { r: 34, dens: .85, seed: 13 });
@@ -3225,7 +3228,7 @@ function getDoc(){
   const syms = M.syms.map((s) => { const e = {}; if (s.text !== undefined) e.text = s.text; if (s.fx) e.fx = s.fx; if (s.ed) e.ed = 1; const row = [s.t, s.v, R2(s.x), R2(s.y), R4(s.s), s.seed, s.rot ? R4(s.rot) : 0]; if (Object.keys(e).length) row.push(e); return row; });
   const labels = M.labels.map((l) => { const o = { v: l.v, text: l.text, x: R2(l.x), y: R2(l.y), size: R4(l.size) }; if (l.rot) o.rot = R4(l.rot); if (l.pts) o.pts = l.pts.map(R2); return o; });
   return { version: 3, width: W, height: H, grid: { w: GW, h: GH, cell: CELL, rle: rleEnc(T.raw) }, lines, syms, labels,
-    settings: { tool: ui.tool, v: { ...ui.v }, cat: { ...ui.cat }, brush: ui.brush, dens: ui.dens, size: ui.size, snap: ui.snap, townMode: ui.townMode, preset: ui.preset, walls: ui.walls, fields: ui.fields, edge: ui.edge, delta: ui.delta, words: $('words').value } };
+    settings: { tool: ui.tool, v: { ...ui.v }, cat: { ...ui.cat }, brush: ui.brush, dens: ui.dens, size: ui.size, snap: ui.snap, townMode: ui.townMode, preset: ui.preset, walls: ui.walls, addFields: ui.fields, edge: ui.edge, delta: ui.delta, words: $('words').value } };
 }
 function applySettings(st){
   if (!st || typeof st !== 'object') return;
@@ -3234,7 +3237,8 @@ function applySettings(st){
   if (typeof st.brush === 'number') setBrush(st.brush);
   if (typeof st.dens === 'number'){ ui.dens = clamp(st.dens, 0, 1); $('dens').value = Math.round(ui.dens * 100); }
   if (typeof st.size === 'number'){ ui.size = clamp(st.size, .55, 1.7); $('size').value = Math.round(ui.size * 100); }
-  for (const k of ['walls', 'fields', 'edge', 'delta']) if (typeof st[k] === 'boolean'){ ui[k] = st[k]; $(k).setAttribute('aria-pressed', String(ui[k])); }
+  for (const k of ['walls', 'edge', 'delta']) if (typeof st[k] === 'boolean'){ ui[k] = st[k]; $(k).setAttribute('aria-pressed', String(ui[k])); }
+  if (typeof st.addFields === 'boolean'){ ui.fields = st.addFields; $('fields').setAttribute('aria-pressed', String(ui.fields)); }
   if (typeof st.snap === 'boolean' && st.snap !== ui.snap) $('snap').onclick();
   if (st.townMode === 'paint' || st.townMode === 'one'){ ui.townMode = st.townMode; document.querySelectorAll('#townmode button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.m === ui.townMode))); }
   if (['hamlet', 'village', 'town', 'city'].includes(st.preset)){ ui.preset = st.preset; document.querySelectorAll('#townsize button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.p === ui.preset))); }
